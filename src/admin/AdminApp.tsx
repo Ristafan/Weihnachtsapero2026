@@ -1,0 +1,242 @@
+import { useMutation, useQuery } from "convex/react";
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { AGE_GROUPS, cardUrl, familyLabel, reasonText, type AgeGroup } from "../lib/format";
+import { Button } from "../ui/Button";
+import { FamilyBlock } from "../ui/FamilyBlock";
+import { QrCode } from "../ui/QrCode";
+import { Screen, Title } from "../ui/Screen";
+import { useAdmin } from "./useAdmin";
+
+const inputClass =
+  "min-h-12 rounded-xl border-2 border-cream/40 bg-pine-light px-3 text-lg text-cream outline-none focus:border-gold";
+
+/** `/admin` — day 1 scope: login (FR-46), cards (FR-54), add player (FR-6). */
+export function AdminApp() {
+  const admin = useAdmin();
+
+  if (admin.status === "loading") {
+    return (
+      <Screen>
+        <p>Wird geladen …</p>
+      </Screen>
+    );
+  }
+  if (!admin.token) return <Login onLogin={admin.save} />;
+
+  return (
+    <Screen>
+      <div className="flex items-center justify-between gap-4">
+        <Title>Admin</Title>
+        <button className="min-h-12 rounded-xl px-4 underline" onClick={() => admin.save(undefined)}>
+          Abmelden
+        </button>
+      </div>
+      <Cards adminToken={admin.token} />
+      <AddPlayer adminToken={admin.token} />
+    </Screen>
+  );
+}
+
+function Login({ onLogin }: { onLogin: (token: string) => void }) {
+  const login = useMutation(api.admin.login);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const result = await login({ password });
+      if (result.ok) onLogin(result.adminToken);
+      else setError(reasonText(result.reason));
+    } catch {
+      setError(reasonText("unknown"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Screen>
+      <Title>Admin</Title>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-2">
+          <span className="font-semibold">Passwort</span>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            className={inputClass}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <Button type="submit" pending={pending} disabled={!password}>
+          Anmelden
+        </Button>
+      </form>
+    </Screen>
+  );
+}
+
+function Cards({ adminToken }: { adminToken: string }) {
+  const data = useQuery(api.cards.listForPrint, { adminToken });
+  const generate = useMutation(api.cards.generate);
+  const [count, setCount] = useState("35");
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    setMessage(null);
+    try {
+      const result = await generate({ adminToken, count: Number(count) });
+      setMessage(result.ok ? `${result.count} Karten erzeugt (Stapel ${result.batch}).` : reasonText(result.reason));
+    } catch {
+      setMessage(reasonText("unknown"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4 rounded-3xl bg-pine-light p-5">
+      <h2 className="text-2xl font-bold">Karten</h2>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <label className="flex items-center gap-3">
+          <span>Anzahl</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={200}
+            value={count}
+            onChange={(e) => setCount(e.target.value)}
+            className={`${inputClass} w-28`}
+          />
+        </label>
+        <Button type="submit" pending={pending}>
+          Karten erzeugen
+        </Button>
+      </form>
+      {message && <p role="status">{message}</p>}
+
+      {data && data.batches.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {data.batches.map((b) => (
+            <li key={b.batch} className="flex items-center justify-between gap-3">
+              <span>
+                Stapel {b.batch}: {b.total} Karten, {b.claimed} vergeben
+              </span>
+              <Link
+                to={`/admin/print?batch=${b.batch}`}
+                className="flex min-h-12 items-center rounded-xl bg-cream px-4 font-bold text-pine"
+              >
+                Druckansicht
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && !data.baseUrl && (
+        <p className="text-base text-cream/80">
+          PUBLIC_BASE_URL ist nicht gesetzt. Die QR-Codes zeigen auf {window.location.origin}.
+        </p>
+      )}
+    </section>
+  );
+}
+
+type Added = { playerName: string; cardToken: string; baseUrl: string | null; family: { name: string; colorKey: string } };
+
+function AddPlayer({ adminToken }: { adminToken: string }) {
+  const families = useQuery(api.admin.families, { adminToken });
+  const addPlayer = useMutation(api.admin.addPlayer);
+  const [name, setName] = useState("");
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>("30-49");
+  const [familyId, setFamilyId] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState<Added | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const result = await addPlayer({
+        adminToken,
+        name,
+        ageGroup,
+        familyId: familyId ? (familyId as Id<"families">) : undefined,
+      });
+      if (result.ok) {
+        setAdded(result);
+        setName("");
+      } else {
+        setError(reasonText(result.reason));
+      }
+    } catch {
+      setError(reasonText("unknown"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4 rounded-3xl bg-pine-light p-5">
+      <h2 className="text-2xl font-bold">Spieler hinzufügen</h2>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Vorname"
+          maxLength={20}
+          autoComplete="off"
+          autoCapitalize="words"
+          className={inputClass}
+        />
+        <select value={ageGroup} onChange={(e) => setAgeGroup(e.target.value as AgeGroup)} className={inputClass}>
+          {AGE_GROUPS.map((g) => (
+            <option key={g.value} value={g.value}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+        <select value={familyId} onChange={(e) => setFamilyId(e.target.value)} className={inputClass}>
+          <option value="">Familie automatisch zuteilen</option>
+          {families?.map((f) => (
+            <option key={f.familyId} value={f.familyId}>
+              {familyLabel(f.name)}
+            </option>
+          ))}
+        </select>
+        {error && <p role="alert">{error}</p>}
+        <Button type="submit" pending={pending} disabled={!name.trim()}>
+          Hinzufügen
+        </Button>
+      </form>
+
+      {added && (
+        <div className="flex flex-col gap-3">
+          <FamilyBlock colorKey={added.family.colorKey}>
+            <p className="text-xl font-bold">
+              {added.playerName} ist in {familyLabel(added.family.name)}
+            </p>
+          </FamilyBlock>
+          <p>Mit dem Handy von {added.playerName} scannen:</p>
+          <div className="rounded-2xl bg-white p-4">
+            <QrCode value={cardUrl(added.baseUrl, added.cardToken)} className="mx-auto aspect-square w-full max-w-64" />
+          </div>
+          <p className="break-all text-base">{cardUrl(added.baseUrl, added.cardToken)}</p>
+        </div>
+      )}
+    </section>
+  );
+}

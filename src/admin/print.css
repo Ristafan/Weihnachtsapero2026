@@ -1,0 +1,92 @@
+/* FR-2 / §10.9: A4 portrait, 2 × 4 cards of 105 × 74 mm (A7). */
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+.print-root {
+  background: #d8d3c6;
+  color: #12372a;
+  min-height: 100dvh;
+  padding-bottom: 2rem;
+}
+
+.print-sheet {
+  width: 210mm;
+  height: 297mm;
+  margin: 1rem auto;
+  display: grid;
+  grid-template-columns: repeat(2, 105mm);
+  grid-template-rows: repeat(4, 74mm);
+  align-content: start;
+  background: #fff;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.25);
+  overflow: hidden;
+  break-after: page;
+}
+
+.print-card {
+  box-sizing: border-box;
+  /* Dashed cut lines; shared edges overlap so lines aren't doubled. */
+  outline: 0.2mm dashed #b9b2a0;
+  outline-offset: -0.1mm;
+  background: #f6f1e4;
+  display: grid;
+  grid-template-columns: 34mm 1fr;
+  align-items: center;
+  gap: 6mm;
+  padding: 8mm 9mm;
+  position: relative;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-card::before {
+  /* Gold frame inside the cut line */
+  content: "";
+  position: absolute;
+  inset: 3mm;
+  border: 0.6mm solid #c9a227;
+  border-radius: 3mm;
+  pointer-events: none;
+}
+
+.print-qr {
+  width: 32mm;
+  height: 32mm;
+  background: #fff;
+  padding: 1mm;
+  border-radius: 1.5mm;
+}
+
+.print-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17pt;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 2mm 0 3mm;
+}
+
+.print-subtitle {
+  font-size: 11pt;
+}
+
+.print-ornament {
+  width: 9mm;
+  height: 9mm;
+}
+
+@media print {
+  .print-root {
+    background: none;
+    padding: 0;
+  }
+  .print-toolbar {
+    display: none !important;
+  }
+  .print-sheet {
+    margin: 0;
+    box-shadow: none;
+  }
+}

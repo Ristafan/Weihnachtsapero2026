@@ -4,15 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-  "dev": "npm-run-all --parallel dev:backend dev:frontend",
-  "dev:backend": "convex dev",
-  "dev:frontend": "vite --host",
-  "build": "tsc -b && vite build",
-  "build:vercel": "bash scripts/vercel-build.sh",
-  "test": "vitest"
+    "dev": "npm-run-all --parallel dev:backend dev:frontend",
+    "dev:backend": "convex dev",
+    "dev:frontend": "vite --host",
+    "build": "tsc -b && vite build",
+    "build:vercel": "bash scripts/vercel-build.sh",
+    "test": "vitest"
   },
   "dependencies": {
     "convex": "^1.51.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3"
@@ -21,6 +22,7 @@
     "@edge-runtime/vm": "^5.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/devtools": "^0.8.3",

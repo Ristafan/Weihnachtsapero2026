@@ -8,7 +8,16 @@
  * @module
  */
 
-import type * as smoke from "../smoke.js";
+import type * as admin from "../admin.js";
+import type * as cards from "../cards.js";
+import type * as lib_assign from "../lib/assign.js";
+import type * as lib_auth from "../lib/auth.js";
+import type * as lib_cards from "../lib/cards.js";
+import type * as lib_colors from "../lib/colors.js";
+import type * as lib_game from "../lib/game.js";
+import type * as lib_players from "../lib/players.js";
+import type * as lib_tokens from "../lib/tokens.js";
+import type * as players from "../players.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +26,16 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  smoke: typeof smoke;
+  admin: typeof admin;
+  cards: typeof cards;
+  "lib/assign": typeof lib_assign;
+  "lib/auth": typeof lib_auth;
+  "lib/cards": typeof lib_cards;
+  "lib/colors": typeof lib_colors;
+  "lib/game": typeof lib_game;
+  "lib/players": typeof lib_players;
+  "lib/tokens": typeof lib_tokens;
+  players: typeof players;
 }>;
 
 /**
