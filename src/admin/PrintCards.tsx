@@ -62,9 +62,12 @@ export function PrintCards() {
           {cards.map((card) => (
             <div className="print-card" key={card.token}>
               <QrCode value={cardUrl(data.baseUrl, card.token)} className="print-qr" />
-              <div>
+              <div className="print-text">
                 <Ornament />
-                <div className="print-title">Die Weihnachtsfamilien</div>
+                <div className="print-title">
+                  <span className="print-title-small">Die</span>
+                  Weihnachts&shy;familien
+                </div>
                 <div className="print-subtitle">Scannen und mitspielen</div>
               </div>
             </div>

@@ -4,6 +4,7 @@ import { env, mutation, query, type QueryCtx } from "./_generated/server";
 import { createSession, getPlayerBySession, requireAdmin } from "./lib/auth";
 import { ADMIN_CARD_BATCH, findCard, insertCard } from "./lib/cards";
 import { currentPhase, ensureGame } from "./lib/game";
+import { updateHat } from "./lib/hat";
 
 const DEFAULT_CARD_COUNT = 35;
 const MAX_CARDS_PER_BATCH = 200;
@@ -71,7 +72,7 @@ export const restore = mutation({
     const game = await ensureGame(ctx);
     if (owner.status === "gone" && game.phase !== "FINISHED") {
       await ctx.db.patch("players", owner._id, { status: "active" });
-      // TODO(hat, day 4): call updateHat(ctx) once lib/hat.ts exists.
+      await updateHat(ctx); // a returning player may outrank the holder
     }
 
     const sessionToken =
@@ -95,6 +96,26 @@ export const generate = mutation({
     const batch = Math.max(ADMIN_CARD_BATCH, ...existing.map((c) => c.printBatch)) + 1;
     for (let i = 0; i < count; i++) await insertCard(ctx, batch);
     return { ok: true as const, batch, count };
+  },
+});
+
+/**
+ * Deletes a print batch. Only unclaimed cards are deleted: a claimed card is
+ * a player's login key, so it stays (and keeps the batch listed).
+ */
+export const deleteBatch = mutation({
+  args: { adminToken: v.string(), batch: v.number() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    if (args.batch === ADMIN_CARD_BATCH) return { ok: false as const, reason: "invalid_batch" as const };
+    const cards = (await ctx.db.query("cards").take(MAX_CARDS)).filter((c) => c.printBatch === args.batch);
+    let deleted = 0;
+    for (const card of cards) {
+      if (card.playerId) continue;
+      await ctx.db.delete("cards", card._id);
+      deleted++;
+    }
+    return { ok: true as const, deleted, keptClaimed: cards.length - deleted };
   },
 });
 

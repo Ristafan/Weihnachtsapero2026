@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { AGE_GROUPS, cardUrl, familyLabel, reasonText, type AgeGroup } from "../lib/format";
 import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FamilyBlock } from "../ui/FamilyBlock";
 import { QrCode } from "../ui/QrCode";
 import { Screen, Title } from "../ui/Screen";
@@ -91,9 +92,30 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
 function Cards({ adminToken }: { adminToken: string }) {
   const data = useQuery(api.cards.listForPrint, { adminToken });
   const generate = useMutation(api.cards.generate);
+  const deleteBatch = useMutation(api.cards.deleteBatch);
   const [count, setCount] = useState("35");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [toDelete, setToDelete] = useState<{ batch: number; total: number; claimed: number } | null>(null);
+
+  async function confirmDelete() {
+    if (!toDelete) return;
+    setPending(true);
+    try {
+      const result = await deleteBatch({ adminToken, batch: toDelete.batch });
+      setMessage(
+        result.ok
+          ? `Stapel ${toDelete.batch}: ${result.deleted} Karten gelöscht` +
+              (result.keptClaimed > 0 ? `, ${result.keptClaimed} vergebene behalten.` : ".")
+          : reasonText(result.reason),
+      );
+    } catch {
+      setMessage(reasonText("unknown"));
+    } finally {
+      setPending(false);
+      setToDelete(null);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -134,8 +156,8 @@ function Cards({ adminToken }: { adminToken: string }) {
       {data && data.batches.length > 0 && (
         <ul className="flex flex-col gap-2">
           {data.batches.map((b) => (
-            <li key={b.batch} className="flex items-center justify-between gap-3">
-              <span>
+            <li key={b.batch} className="flex flex-wrap items-center gap-2">
+              <span className="flex-1">
                 Stapel {b.batch}: {b.total} Karten, {b.claimed} vergeben
               </span>
               <Link
@@ -144,6 +166,13 @@ function Cards({ adminToken }: { adminToken: string }) {
               >
                 Druckansicht
               </Link>
+              <button
+                onClick={() => setToDelete(b)}
+                disabled={pending || b.claimed === b.total}
+                className="min-h-12 rounded-xl border-2 border-cream/40 px-4 font-bold disabled:opacity-40"
+              >
+                Löschen
+              </button>
             </li>
           ))}
         </ul>
@@ -152,6 +181,26 @@ function Cards({ adminToken }: { adminToken: string }) {
         <p className="text-base text-cream/80">
           PUBLIC_BASE_URL ist nicht gesetzt. Die QR-Codes zeigen auf {window.location.origin}.
         </p>
+      )}
+      {toDelete && (
+        <ConfirmDialog
+          title={`Stapel ${toDelete.batch} löschen?`}
+          confirmLabel="Ja, löschen"
+          pending={pending}
+          onConfirm={confirmDelete}
+          onCancel={() => setToDelete(null)}
+        >
+          <p className="text-xl">
+            {toDelete.total - toDelete.claimed} unbenutzte Karten werden gelöscht. Schon gedruckte Karten aus diesem
+            Stapel funktionieren danach nicht mehr.
+          </p>
+          {toDelete.claimed > 0 && (
+            <p className="text-xl">
+              {toDelete.claimed} {toDelete.claimed === 1 ? "Karte ist" : "Karten sind"} schon vergeben und{" "}
+              {toDelete.claimed === 1 ? "bleibt" : "bleiben"} erhalten.
+            </p>
+          )}
+        </ConfirmDialog>
       )}
     </section>
   );
@@ -215,7 +264,7 @@ function AddPlayer({ adminToken }: { adminToken: string }) {
         </select>
         <select value={familyId} onChange={(e) => setFamilyId(e.target.value)} className={inputClass}>
           <option value="">Familie automatisch zuteilen</option>
-          {families?.map((f) => (
+          {families?.families.map((f) => (
             <option key={f.familyId} value={f.familyId}>
               {familyLabel(f.name)}
             </option>

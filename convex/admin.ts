@@ -63,7 +63,17 @@ export const families = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
-    return (await listFamilies(ctx)).map((f) => ({ familyId: f._id, name: f.name, colorKey: f.colorKey }));
+    const game = await ctx.db.query("game").first();
+    return {
+      familienrundeTable: game?.familienrundeTable ?? [],
+      // The admin may see points (FR-48/49); players and the TV may not.
+      families: (await listFamilies(ctx)).map((f) => ({
+        familyId: f._id,
+        name: f.name,
+        colorKey: f.colorKey,
+        points: f.points,
+      })),
+    };
   },
 });
 

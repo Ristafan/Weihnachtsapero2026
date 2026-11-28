@@ -33,10 +33,12 @@
   outline-offset: -0.1mm;
   background: #f6f1e4;
   display: grid;
-  grid-template-columns: 34mm 1fr;
+  /* minmax(0, …): the text column may never grow wider than the card */
+  grid-template-columns: 32mm minmax(0, 1fr);
   align-items: center;
-  gap: 6mm;
-  padding: 8mm 9mm;
+  gap: 5mm;
+  padding: 7mm 7mm 7mm 8mm;
+  overflow: hidden;
   position: relative;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -53,6 +55,7 @@
 }
 
 .print-qr {
+  box-sizing: border-box;
   width: 32mm;
   height: 32mm;
   background: #fff;
@@ -60,16 +63,28 @@
   border-radius: 1.5mm;
 }
 
+.print-text {
+  min-width: 0;
+}
+
 .print-title {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 17pt;
+  font-size: 13pt;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
   margin: 2mm 0 3mm;
+  /* Break only at the soft hyphen in "Weihnachts­familien" if a font renders wider */
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+.print-title-small {
+  display: block;
+  font-size: 11pt;
 }
 
 .print-subtitle {
-  font-size: 11pt;
+  font-size: 10.5pt;
 }
 
 .print-ornament {

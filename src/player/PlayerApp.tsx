@@ -41,6 +41,15 @@ export function PlayerApp() {
       </Screen>
     );
   }
+  if (me.status === "gone") {
+    return (
+      <Screen>
+        <Title>Tschüss, {me.name}!</Title>
+        <p className="text-xl">Danke fürs Mitspielen. Deine Punkte bleiben bei deiner Familie.</p>
+        <p className="text-xl">Doch noch da? Scanne einfach wieder deine Karte.</p>
+      </Screen>
+    );
+  }
   return <LoggedIn sessionToken={sessionToken} me={me} />;
 }
 
@@ -64,7 +73,7 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
     <div className="flex min-h-dvh flex-col">
       <PhaseBanner />
       <div className="flex-1 pb-24">
-        {tab === "family" ? <FamilyTab me={me} /> : <ChallengeTab sessionToken={sessionToken} />}
+        {tab === "family" ? <FamilyTab sessionToken={sessionToken} me={me} /> : <ChallengeTab sessionToken={sessionToken} />}
       </div>
       {!overlay && mine?.lastEnded && <ResultToast ended={mine.lastEnded} />}
       {overlay}
