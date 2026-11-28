@@ -8,13 +8,17 @@
  * @module
  */
 
+import type * as smoke from "../smoke.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  smoke: typeof smoke;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
