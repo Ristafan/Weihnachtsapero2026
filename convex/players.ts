@@ -2,8 +2,11 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { ageGroupValidator } from "./schema";
 import { assignFamily } from "./lib/assign";
-import { createSession, getPlayerBySession } from "./lib/auth";
+import { endOpenEncounterOf } from "./encounters";
+import { createSession, getPlayerBySession, requirePlayer } from "./lib/auth";
 import { findCard } from "./lib/cards";
+import { addFeed } from "./lib/feed";
+import { updateHat } from "./lib/hat";
 import { currentPhase, ensureGame } from "./lib/game";
 import { familySummary, insertPlayer, isNameTaken, normalizeName } from "./lib/players";
 
@@ -52,6 +55,31 @@ export const register = mutation({
   },
 });
 
+/**
+ * FR-21 Tschüss: status gone. Open encounters end without points, the player
+ * leaves challenge lists and the top 5, their points stay, the hat moves on.
+ */
+export const leave = mutation({
+  args: { sessionToken: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePlayer(ctx, args.sessionToken);
+    if (me.status !== "active") return { ok: false as const, reason: "already_done" as const };
+    await endOpenEncounterOf(ctx, me);
+    await ctx.db.patch("players", me._id, { status: "gone" });
+    await addFeed(ctx, {
+      type: "player_gone",
+      text: `${me.name} verabschiedet sich.`,
+      familyIds: [me.familyId],
+      playerIds: [me._id],
+    });
+    await updateHat(ctx);
+    return { ok: true as const };
+  },
+});
+
+const FAMILY_FEED_SCAN = 60;
+const FAMILY_FEED_LINES = 10;
+
 /** Minimal "who am I" for the home screen. Returns null without a valid session. */
 export const me = query({
   args: { sessionToken: v.optional(v.string()) },
@@ -75,6 +103,11 @@ export const me = query({
         .filter((m) => m.status !== "deleted")
         .map((m) => ({ playerId: m._id, name: m.name, gone: m.status === "gone", isMe: m._id === player._id }))
         .sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
+      // FR-20: recent events involving this family (§3 note: filtered in code).
+      feed: (await ctx.db.query("feed").order("desc").take(FAMILY_FEED_SCAN))
+        .filter((f) => !f.hidden && f.familyIds.includes(player.familyId))
+        .slice(0, FAMILY_FEED_LINES)
+        .map((f) => ({ feedId: f._id, text: f.text, createdAt: f._creationTime })),
     };
   },
 });

@@ -60,6 +60,10 @@ const REASONS: Record<string, string> = {
   answer_required: "Tragt zuerst eure Antwort ein.",
   wrong_color: "Das passt nicht zu diesem Päckli.",
   wrong_phase: "Das geht in dieser Phase nicht.",
+  invalid_batch: "Diesen Stapel kann man nicht löschen.",
+  invalid_family_name: "Der Name braucht 1 bis 24 Zeichen.",
+  invalid_minutes: "Bitte 1 bis 120 Minuten eingeben.",
+  invalid_results: "Bitte für jede Familie Platz und Punkte eintragen.",
 };
 
 export type PaeckliColor = "green" | "red";

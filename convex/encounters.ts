@@ -42,6 +42,41 @@ async function finish(
   }
 }
 
+/**
+ * Ends a player's open encounter because they leave (Tschüss, admin gone/delete):
+ * PENDING → CANCELLED (they challenged) or DECLINED (they were challenged),
+ * ACTIVE → ABORTED. No points change.
+ */
+export async function endOpenEncounterOf(ctx: MutationCtx, player: Doc<"players">): Promise<void> {
+  if (!player.openEncounterId) return;
+  const encounter = await ctx.db.get("encounters", player.openEncounterId);
+  if (!encounter) return;
+  if (encounter.state === "PENDING") {
+    await finish(ctx, encounter, encounter.challengerId === player._id ? "CANCELLED" : "DECLINED");
+  } else if (encounter.state === "ACTIVE") {
+    await finish(ctx, encounter, "ABORTED");
+  }
+}
+
+/**
+ * FR-44: when the game finishes, every still-open encounter is aborted.
+ * Returns how many were aborted.
+ */
+export async function abortAllOpen(ctx: MutationCtx): Promise<number> {
+  let count = 0;
+  for (const state of ["PENDING", "ACTIVE"] as const) {
+    const open = await ctx.db
+      .query("encounters")
+      .withIndex("by_state", (q) => q.eq("state", state))
+      .take(1000);
+    for (const encounter of open) {
+      await finish(ctx, encounter, "ABORTED");
+      count++;
+    }
+  }
+  return count;
+}
+
 /** Loads the encounter and checks the caller's role. */
 async function loadForCaller(
   ctx: MutationCtx,
