@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { hashSeed } from "./seed";
 
 /**
@@ -227,7 +227,8 @@ export function SantaHat() {
 
 /**
  * Full character: animal head on a sweater body. `bust` crops to head and
- * shoulders (chat, lists). Size is the rendered width in px.
+ * shoulders (chat, lists). Size is the rendered width in px. With a
+ * `photoUrl` (FR-57) the head is the player's round photo instead of the animal.
  */
 export function Animal(props: {
   seed: string;
@@ -237,12 +238,39 @@ export function Animal(props: {
   bust?: boolean;
   className?: string;
   title?: string;
+  photoUrl?: string | null;
 }) {
-  const { seed, sweater, size = 56, hat = false, bust = false } = props;
+  const { seed, sweater, size = 56, hat = false, bust = false, photoUrl } = props;
+  const clipId = useId();
   const face = ANIMALS[animalFor(seed)];
-  const tilt = (hashSeed(seed + "t") % 11) - 5; // −5° … +5°
+  const tilt = photoUrl ? 0 : (hashSeed(seed + "t") % 11) - 5; // −5° … +5°
   const viewBox = bust ? "4 -4 52 62" : "0 -4 60 82";
   const height = bust ? (size * 62) / 52 : (size * 82) / 60;
+
+  if (photoUrl) {
+    return (
+      <svg
+        viewBox={viewBox}
+        width={size}
+        height={height}
+        className={props.className}
+        role={props.title ? "img" : undefined}
+        aria-label={props.title}
+        aria-hidden={props.title ? undefined : true}
+      >
+        <path d="M10 78 C10 58 17 48 30 48 C43 48 50 58 50 78 Z" fill={sweater} />
+        <path d="M12.5 66 H47.5 V70 H12.6 Z" fill={shade(sweater)} opacity="0.55" />
+        <defs>
+          <clipPath id={clipId}>
+            <circle cx="30" cy="30.5" r="17.5" />
+          </clipPath>
+        </defs>
+        <circle cx="30" cy="30.5" r="18.6" fill="#f6f1e4" />
+        <image href={photoUrl} x="12.5" y="13" width="35" height="35" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
+        {hat && <SantaHat />}
+      </svg>
+    );
+  }
 
   return (
     <svg

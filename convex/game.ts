@@ -149,6 +149,10 @@ export const reset = mutation({
     const game = await ensureGame(ctx);
     if (game.countdownJobId) await ctx.scheduler.cancel(game.countdownJobId);
 
+    // Privacy (§8): profile photos are deleted along with the players.
+    for (const p of await ctx.db.query("players").take(MAX_ROWS)) {
+      if (p.photoId && (await ctx.db.system.get("_storage", p.photoId))) await ctx.storage.delete(p.photoId);
+    }
     for (const table of ["sessions", "offers", "ledger", "feed", "players"] as const) {
       for (const row of await ctx.db.query(table).take(MAX_ROWS)) await ctx.db.delete(table, row._id);
     }

@@ -1,5 +1,6 @@
 import { query } from "./_generated/server";
 import { getGame, listFamilies } from "./lib/game";
+import { photoUrlOf } from "./lib/photos";
 import { rank } from "./lib/ranking";
 
 const FEED_LINES = 5;
@@ -22,13 +23,15 @@ export const state = query({
       .query("players")
       .withIndex("by_status", (q) => q.eq("status", "active"))
       .take(1000);
+    // Profile photos (FR-57) of everyone shown on the TV; null = animal.
+    const photo = new Map(await Promise.all(active.map(async (p) => [p._id, await photoUrlOf(ctx, p)] as const)));
     const familyRanking = rank(families).map((f) => ({
       familyId: f._id,
       place: f.place,
       name: f.name,
       colorKey: f.colorKey,
-      // For the small member avatars on the TV (ids only, no points).
-      memberIds: active.filter((p) => p.familyId === f._id).map((p) => p._id),
+      // For the small member avatars on the TV (no points).
+      members: active.filter((p) => p.familyId === f._id).map((p) => ({ playerId: p._id, photoUrl: photo.get(p._id) ?? null })),
       ...(showPoints ? { points: f.points } : {}),
     }));
     const ranked = rank(active);
@@ -38,6 +41,7 @@ export const state = query({
       name: p.name,
       colorKey: colorOf.get(p.familyId) ?? "blau",
       hasHat: p._id === game?.hatHolderId,
+      photoUrl: photo.get(p._id) ?? null,
       ...(showPoints ? { points: p.points } : {}),
     }));
 
@@ -57,7 +61,7 @@ export const state = query({
       finale = {
         step: game?.finaleStep ?? 0,
         familiesLastToFirst: [...familyRanking].reverse(),
-        winners: winner ? ranked.filter((p) => p.points === winner.points).map((p) => ({ playerId: p._id, name: p.name, points: p.points, colorKey: colorOf.get(p.familyId) ?? "blau" })) : [],
+        winners: winner ? ranked.filter((p) => p.points === winner.points).map((p) => ({ playerId: p._id, name: p.name, points: p.points, colorKey: colorOf.get(p.familyId) ?? "blau", photoUrl: photo.get(p._id) ?? null })) : [],
       };
     }
 
@@ -71,7 +75,7 @@ export const state = query({
             members: active
               .filter((p) => p.familyId === f._id)
               .sort((a, b) => a._creationTime - b._creationTime)
-              .map((p) => ({ playerId: p._id, name: p.name })),
+              .map((p) => ({ playerId: p._id, name: p.name, photoUrl: photo.get(p._id) ?? null })),
           }))
         : null;
 
@@ -83,6 +87,7 @@ export const state = query({
             playerId: holder._id,
             name: holder.name,
             colorKey: colorOf.get(holder.familyId) ?? "blau",
+            photoUrl: photo.get(holder._id) ?? null,
             changedAt: game?.hatChangedAt ?? null,
           }
         : null,

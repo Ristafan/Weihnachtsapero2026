@@ -221,6 +221,12 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
 - **FR-54 Cards:** generate tokens and open the print page.
 - **FR-55 Export:** download the full game state as JSON (backup).
 - **FR-56 Test tools:** reset the game; seed N fake players (for the test run).
+### 5.13 Profile photo (added 28 Nov 2026)
+
+- **FR-57 Optional profile photo.** Every player is shown as an animal character in a sweater of the family color. A player may upload a photo of themselves, which replaces the animal's head everywhere (family photo, chat, challenge list, request screens, TV). Entry points: after registration ("Foto hinzufügen – freiwillig") and at any time by tapping the own character in the top bar. The player can replace or remove the photo; the admin can upload, replace or remove any player's photo (also for moderation).
+  - The phone crops the image to a centered square and scales it to 320×320 JPEG before uploading; the server accepts only JPEG/PNG/WebP up to 400 KB.
+  - The upload screen says that everyone at the party and the TV see the photo, and that it is deleted after the event.
+  - Replacing or removing a photo, deleting a player and resetting the game delete the stored files. The JSON export contains only file references, not the images.
 ## 6. Päckli pool (data format)
  
 The content is written in a separate step. The app must work with ~40–80 Päckli.
@@ -274,7 +280,7 @@ Totals (personal and family points) are derived from the ledger or cached and up
   - short German texts, no icon-only buttons.
 - **Language:** all UI in German, Swiss spelling ("ss", never "ß"). Code, comments and commits in English.
 - **Look:** Christmassy but calm (dark green/cream/gold or similar), Päckli drawn as red and green gift boxes, family colors from FR-12.
-- **Privacy:** first names and an age group only; no emails, no accounts. Delete or anonymize the data after the event.
+- **Privacy:** first names and an age group only, plus an optional profile photo (FR-57); no emails, no accounts. Delete or anonymize the data after the event (the reset also deletes all photos).
 - **Robustness:** JSON export (FR-55) as backup. If the app fails, the game master can continue on paper from the last export.
 ## 9. Tech suggestion (non-binding, decide in the coding chat)
  
@@ -302,7 +308,7 @@ Totals (personal and family points) are derived from the ledger or cached and up
 17. The TV never shows points before FINISHED.
 ## 11. Out of scope for v1
  
-Push notifications · photo upload/slideshow · throne · pause button · scanning other players' cards · secret flags · live events (double points) · more than one Familienrunde · scoreboard freeze.
+Push notifications · photo slideshow · throne · pause button · scanning other players' cards · secret flags · live events (double points) · more than one Familienrunde · scoreboard freeze.
  
 ## 12. Open points
  

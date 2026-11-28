@@ -6,14 +6,18 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnalyticsView, type AnalyticsData } from "../admin/AnalyticsPanel";
 import { Confirmation } from "../entry/Confirmation";
+import { SAMPLE_PHOTO } from "./samplePhoto";
 import { ChallengeView, type ChallengeList } from "../player/ChallengeTab";
 import { FamilyTab } from "../player/FamilyTab";
 import { ActiveEncounter } from "../player/overlays/ActiveEncounter";
 import { IncomingRequest } from "../player/overlays/IncomingRequest";
+import { PhotoSheet } from "../player/PhotoSheet";
 import { PlayerShell, type Me, type Mine, type Tab } from "../player/PlayerApp";
 
 // Sample ids: plain strings standing in for Convex ids.
 const id = (s: string) => s as never;
+
+
 const now = Date.now();
 const min = 60_000;
 
@@ -22,6 +26,7 @@ const names = ["Anna", "Beat", "Corinne", "Dänu", "Elsbeth", "Fritz", "Gabi", "
 const sampleMe: Me = {
   playerId: id("p-anna"),
   name: "Anna",
+  photoUrl: SAMPLE_PHOTO,
   status: "active",
   points: 7,
   phase: "RUNNING",
@@ -32,6 +37,7 @@ const sampleMe: Me = {
     gone: i === 5,
     isMe: i === 0,
     hasHat: i === 2,
+    photoUrl: i === 0 || i === 3 ? SAMPLE_PHOTO : null,
   })),
   feed: [
     { feedId: id("f1"), type: "game_started", text: "Das Spiel hat begonnen. Viel Spass!", createdAt: now - 52 * min, actor: null },
@@ -40,21 +46,21 @@ const sampleMe: Me = {
       type: "family_renamed",
       text: "Familie Blau heisst jetzt «Die Elche».",
       createdAt: now - 48 * min,
-      actor: { playerId: id("p-beat"), name: "Beat", colorKey: "blau", isMe: false },
+      actor: { playerId: id("p-beat"), name: "Beat", colorKey: "blau", isMe: false, photoUrl: null },
     },
     {
       feedId: id("f3"),
       type: "green_success",
       text: "Anna (Die Elche) und Mirjam (Familie Gelb) sind sich einig: «Last Christmas» ist der schlimmste Weihnachtssong aller Zeiten. +3 für beide.",
       createdAt: now - 31 * min,
-      actor: { playerId: id("p-anna"), name: "Anna", colorKey: "blau", isMe: true },
+      actor: { playerId: id("p-anna"), name: "Anna", colorKey: "blau", isMe: true, photoUrl: SAMPLE_PHOTO },
     },
     {
       feedId: id("f4"),
       type: "red_win",
       text: "Corinne (Die Elche) besiegt Thomas im Duell und klaut Familie Pink 2 Punkte.",
       createdAt: now - 17 * min,
-      actor: { playerId: id("p-thomas"), name: "Thomas", colorKey: "pink", isMe: false },
+      actor: { playerId: id("p-thomas"), name: "Thomas", colorKey: "pink", isMe: false, photoUrl: null },
     },
     {
       feedId: id("f5"),
@@ -68,7 +74,7 @@ const sampleMe: Me = {
       type: "green_fail",
       text: "Dänu und Lukas sind an «Rentier-Balance» gescheitert.",
       createdAt: now - 4 * min,
-      actor: { playerId: id("p-dänu"), name: "Dänu", colorKey: "blau", isMe: false },
+      actor: { playerId: id("p-dänu"), name: "Dänu", colorKey: "blau", isMe: false, photoUrl: null },
     },
   ],
 };
@@ -85,6 +91,7 @@ const sampleList: ChallengeList = {
       members: ["Mirjam", "Lukas", "Ruth", "Sämi", "Vreni"].map((n, i) => ({
         playerId: id(`g-${n}`),
         name: n,
+        photoUrl: i === 1 ? SAMPLE_PHOTO : null,
         state: (["available", "available", "grey", "busy", "available"] as const)[i],
       })),
     },
@@ -93,7 +100,7 @@ const sampleList: ChallengeList = {
       name: "Die Rentiere",
       colorKey: "pink",
       round: 1,
-      members: ["Thomas", "Ueli", "Yvonne"].map((n) => ({ playerId: id(`k-${n}`), name: n, state: "available" as const })),
+      members: ["Thomas", "Ueli", "Yvonne"].map((n) => ({ playerId: id(`k-${n}`), name: n, photoUrl: null, state: "available" as const })),
     },
     { familyId: id("fam-orange"), name: "Familie Orange", colorKey: "orange", round: 1, members: [] },
   ],
@@ -103,7 +110,7 @@ const pending: Extract<NonNullable<Mine["open"]>, { state: "PENDING" }> = {
   encounterId: id("e1"),
   state: "PENDING",
   role: "target",
-  other: { playerId: id("g-Mirjam"), name: "Mirjam", familyName: "Familie Gelb", colorKey: "gelb" },
+  other: { playerId: id("g-Mirjam"), name: "Mirjam", familyName: "Familie Gelb", colorKey: "gelb", photoUrl: SAMPLE_PHOTO },
   paeckli: { color: "red", topic: "Sprache", value: 2, location: null },
   expiresAt: now + 84_000,
 };
@@ -112,7 +119,7 @@ const active: Extract<NonNullable<Mine["open"]>, { state: "ACTIVE" }> = {
   encounterId: id("e2"),
   state: "ACTIVE",
   role: "challenger",
-  other: { playerId: id("k-Thomas"), name: "Thomas", familyName: "Die Rentiere", colorKey: "pink" },
+  other: { playerId: id("k-Thomas"), name: "Thomas", familyName: "Die Rentiere", colorKey: "pink", photoUrl: null },
   paeckli: {
     color: "green",
     topic: "Debatte",
@@ -214,6 +221,9 @@ export function Preview() {
         )}
         {screen === "incoming" && <IncomingRequest sessionToken="preview" encounter={pending} />}
         {screen === "active" && <ActiveEncounter sessionToken="preview" encounter={active} />}
+        {screen === "photo" && (
+          <PhotoSheet sessionToken="preview" playerId="p-anna" photoUrl={SAMPLE_PHOTO} sweater="#2F6FDB" onClose={() => undefined} />
+        )}
       </PlayerShell>
     </Phone>
   );

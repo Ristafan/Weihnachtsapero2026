@@ -28,12 +28,14 @@ export function Person({
   name,
   familyName,
   colorKey,
+  photoUrl = null,
   pulse = false,
 }: {
   playerId: string;
   name: string;
   familyName: string;
   colorKey: string;
+  photoUrl?: string | null;
   pulse?: boolean;
 }) {
   const color = familyColor(colorKey);
@@ -45,7 +47,7 @@ export function Person({
           style={{ background: `radial-gradient(circle, ${color.hex}66, transparent 70%)` }}
         />
         <div className="relative" style={{ animation: "bob 3s ease-in-out infinite" }}>
-          <Animal seed={playerId} sweater={color.hex} size={112} title={name} />
+          <Animal seed={playerId} sweater={color.hex} size={112} title={name} photoUrl={photoUrl} />
         </div>
       </div>
       <p className="font-display mt-1 text-[2rem] font-extrabold leading-tight tracking-tight">{name}</p>
