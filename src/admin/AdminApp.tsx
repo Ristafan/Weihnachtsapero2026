@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { AGE_GROUPS, cardUrl, familyLabel, reasonText, type AgeGroup } from "../lib/format";
@@ -9,16 +9,33 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FamilyBlock } from "../ui/FamilyBlock";
 import { QrCode } from "../ui/QrCode";
 import { Screen, Title } from "../ui/Screen";
+import { EncountersPanel } from "./EncountersPanel";
+import { FamiliesPanel } from "./FamiliesPanel";
+import { FeedPanel } from "./FeedPanel";
 import { GamePanel } from "./GamePanel";
 import { PaeckliPanel } from "./PaeckliPanel";
+import { PlayersPanel } from "./PlayersPanel";
+import { ToolsPanel } from "./ToolsPanel";
 import { useAdmin } from "./useAdmin";
 
 const inputClass =
   "min-h-12 rounded-xl border-2 border-cream/40 bg-pine-light px-3 text-lg text-cream outline-none focus:border-gold";
 
-/** `/admin` — day 1 scope: login (FR-46), cards (FR-54), add player (FR-6). */
+const TABS = [
+  { key: "uebersicht", label: "Übersicht" },
+  { key: "spieler", label: "Spieler" },
+  { key: "begegnungen", label: "Begegnungen" },
+  { key: "feed", label: "Feed" },
+  { key: "paeckli", label: "Päckli" },
+  { key: "karten", label: "Karten" },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
+/** `/admin` (§10.8): login, then tabs Übersicht · Spieler · Begegnungen · Feed · Päckli · Karten. */
 export function AdminApp() {
   const admin = useAdmin();
+  const [params, setParams] = useSearchParams();
+  const tab: TabKey = TABS.some((t) => t.key === params.get("tab")) ? (params.get("tab") as TabKey) : "uebersicht";
 
   if (admin.status === "loading") {
     return (
@@ -28,20 +45,49 @@ export function AdminApp() {
     );
   }
   if (!admin.token) return <Login onLogin={admin.save} />;
+  const token = admin.token;
 
   return (
-    <Screen>
+    <main
+      className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-5 px-4"
+      style={{ paddingTop: "max(1rem, env(safe-area-inset-top))", paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
+    >
       <div className="flex items-center justify-between gap-4">
         <Title>Admin</Title>
         <button className="min-h-12 rounded-xl px-4 underline" onClick={() => admin.save(undefined)}>
           Abmelden
         </button>
       </div>
-      <GamePanel adminToken={admin.token} />
-      <PaeckliPanel adminToken={admin.token} />
-      <Cards adminToken={admin.token} />
-      <AddPlayer adminToken={admin.token} />
-    </Screen>
+      <nav className="flex flex-wrap gap-2">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setParams({ tab: t.key }, { replace: true })}
+            aria-current={tab === t.key ? "page" : undefined}
+            className={`min-h-12 rounded-xl px-4 font-bold ${tab === t.key ? "bg-gold text-pine" : "bg-pine-light"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === "uebersicht" && (
+        <>
+          <GamePanel adminToken={token} />
+          <ToolsPanel adminToken={token} />
+        </>
+      )}
+      {tab === "spieler" && (
+        <>
+          <AddPlayer adminToken={token} />
+          <PlayersPanel adminToken={token} />
+          <FamiliesPanel adminToken={token} />
+        </>
+      )}
+      {tab === "begegnungen" && <EncountersPanel adminToken={token} />}
+      {tab === "feed" && <FeedPanel adminToken={token} />}
+      {tab === "paeckli" && <PaeckliPanel adminToken={token} />}
+      {tab === "karten" && <Cards adminToken={token} />}
+    </main>
   );
 }
 

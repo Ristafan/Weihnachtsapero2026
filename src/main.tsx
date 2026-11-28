@@ -4,6 +4,7 @@ import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { Analytics, type BeforeSendEvent } from "@vercel/analytics/react";
 import { RouterProvider } from "react-router";
 import { router } from "./router";
+import { ConnectionBar } from "./ui/ConnectionBar";
 import "./index.css";
 
 // Create the client at module scope, never inside a component
@@ -18,6 +19,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ConvexProvider client={convex}>
       <RouterProvider router={router} />
+      <ConnectionBar />
     </ConvexProvider>
     <Analytics beforeSend={redactCardToken} />
   </StrictMode>,

@@ -6,7 +6,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
-import { getPlayerBySession, requirePlayer } from "./lib/auth";
+import { getPlayerBySession, requireAdmin, requirePlayer } from "./lib/auth";
 import { availablePaeckli, isUsable, pickReplacement, seenPaeckli } from "./lib/draw";
 import { DEFAULT_TEMPLATES, addFeed, render } from "./lib/feed";
 import { ensureGame, getGame } from "./lib/game";
@@ -250,6 +250,90 @@ export const sendBack = mutation({
   },
 });
 
+/**
+ * Completes a green encounter: result, points for both players and families
+ * on success, feed event. Shared by the players' buttons and admin "resolve".
+ */
+async function completeGreen(ctx: MutationCtx, encounter: Doc<"encounters">, success: boolean, answer?: string) {
+  const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
+  await ctx.db.patch("encounters", encounter._id, {
+    result: success ? "success" : "fail",
+    answer: success ? answer : undefined,
+  });
+  await finish(ctx, encounter, "COMPLETED");
+
+  if (success) {
+    const v = encounter.value;
+    await addPoints(
+      ctx,
+      [
+        { playerId: encounter.challengerId, delta: v },
+        { playerId: encounter.targetId, delta: v },
+        { familyId: encounter.challengerFamilyId, delta: v },
+        { familyId: encounter.targetFamilyId, delta: v },
+      ],
+      "encounter",
+      encounter._id,
+    );
+  }
+  const names = await feedNames(ctx, encounter);
+  const template = success
+    ? (paeckli?.feedSuccess ?? DEFAULT_TEMPLATES.feedSuccess)
+    : (paeckli?.feedFail ?? DEFAULT_TEMPLATES.feedFail);
+  await addFeed(ctx, {
+    type: success ? "green_success" : "green_fail",
+    text: render(template, { ...names, value: encounter.value, title: paeckli?.title ?? "", answer: answer ?? "" }),
+    familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
+    playerIds: [encounter.challengerId, encounter.targetId],
+  });
+}
+
+/** Completes a red encounter: winner +s, winner's family +s, loser's family −s, feed event. */
+async function completeRed(ctx: MutationCtx, encounter: Doc<"encounters">, loserId: Id<"players">) {
+  const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
+  const loserIsChallenger = encounter.challengerId === loserId;
+  const winnerId = loserIsChallenger ? encounter.targetId : encounter.challengerId;
+  const winnerFamilyId = loserIsChallenger ? encounter.targetFamilyId : encounter.challengerFamilyId;
+  const loserFamilyId = loserIsChallenger ? encounter.challengerFamilyId : encounter.targetFamilyId;
+
+  await ctx.db.patch("encounters", encounter._id, { result: "win", winnerId, loserId });
+  await finish(ctx, encounter, "COMPLETED");
+
+  const s = encounter.value;
+  await addPoints(
+    ctx,
+    [
+      { playerId: winnerId, delta: s },
+      { familyId: winnerFamilyId, delta: s },
+      { familyId: loserFamilyId, delta: -s },
+    ],
+    "encounter",
+    encounter._id,
+  );
+
+  const [winner, loser, winnerFamily, loserFamily] = await Promise.all([
+    ctx.db.get("players", winnerId),
+    ctx.db.get("players", loserId),
+    ctx.db.get("families", winnerFamilyId),
+    ctx.db.get("families", loserFamilyId),
+  ]);
+  const names = await feedNames(ctx, encounter);
+  await addFeed(ctx, {
+    type: "red_win",
+    text: render(paeckli?.feedWin ?? DEFAULT_TEMPLATES.feedWin, {
+      ...names,
+      value: s,
+      title: paeckli?.title ?? "",
+      winner: winner?.name ?? "?",
+      loser: loser?.name ?? "?",
+      winnerFamily: winnerFamily?.name ?? "?",
+      loserFamily: loserFamily?.name ?? "?",
+    }),
+    familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
+    playerIds: [encounter.challengerId, encounter.targetId],
+  });
+}
+
 /** Green: Geschafft / Nicht geschafft. The first tap wins (§5.6). */
 export const greenResult = mutation({
   args: {
@@ -268,38 +352,7 @@ export const greenResult = mutation({
 
     const answer = args.answer?.trim().slice(0, ANSWER_MAX_LENGTH) || undefined;
     if (args.success && paeckli.requiresAnswer && !answer) return fail("answer_required");
-
-    await ctx.db.patch("encounters", encounter._id, {
-      result: args.success ? "success" : "fail",
-      answer: args.success ? answer : undefined,
-    });
-    await finish(ctx, encounter, "COMPLETED");
-
-    const names = await feedNames(ctx, encounter);
-    const vars = { ...names, value: encounter.value, title: paeckli.title, answer: answer ?? "" };
-    if (args.success) {
-      const v = encounter.value;
-      await addPoints(
-        ctx,
-        [
-          { playerId: encounter.challengerId, delta: v },
-          { playerId: encounter.targetId, delta: v },
-          { familyId: encounter.challengerFamilyId, delta: v },
-          { familyId: encounter.targetFamilyId, delta: v },
-        ],
-        "encounter",
-        encounter._id,
-      );
-    }
-    await addFeed(ctx, {
-      type: args.success ? "green_success" : "green_fail",
-      text: render(
-        args.success ? (paeckli.feedSuccess ?? DEFAULT_TEMPLATES.feedSuccess) : (paeckli.feedFail ?? DEFAULT_TEMPLATES.feedFail),
-        vars,
-      ),
-      familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
-      playerIds: [encounter.challengerId, encounter.targetId],
-    });
+    await completeGreen(ctx, encounter, args.success, answer);
     return OK;
   },
 });
@@ -312,46 +365,7 @@ export const iLost = mutation({
     if ("error" in loaded) return loaded.error;
     const { encounter, me } = loaded;
     if (encounter.color !== "red") return fail("wrong_color");
-    const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
-
-    const loserIsChallenger = encounter.challengerId === me._id;
-    const winnerId = loserIsChallenger ? encounter.targetId : encounter.challengerId;
-    const winnerFamilyId = loserIsChallenger ? encounter.targetFamilyId : encounter.challengerFamilyId;
-    const loserFamilyId = loserIsChallenger ? encounter.challengerFamilyId : encounter.targetFamilyId;
-
-    await ctx.db.patch("encounters", encounter._id, { result: "win", winnerId, loserId: me._id });
-    await finish(ctx, encounter, "COMPLETED");
-
-    const s = encounter.value;
-    await addPoints(
-      ctx,
-      [
-        { playerId: winnerId, delta: s },
-        { familyId: winnerFamilyId, delta: s },
-        { familyId: loserFamilyId, delta: -s },
-      ],
-      "encounter",
-      encounter._id,
-    );
-
-    const winner = await ctx.db.get("players", winnerId);
-    const winnerFamily = await ctx.db.get("families", winnerFamilyId);
-    const loserFamily = await ctx.db.get("families", loserFamilyId);
-    const names = await feedNames(ctx, encounter);
-    await addFeed(ctx, {
-      type: "red_win",
-      text: render(paeckli?.feedWin ?? DEFAULT_TEMPLATES.feedWin, {
-        ...names,
-        value: s,
-        title: paeckli?.title ?? "",
-        winner: winner?.name ?? "?",
-        loser: me.name,
-        winnerFamily: winnerFamily?.name ?? "?",
-        loserFamily: loserFamily?.name ?? "?",
-      }),
-      familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
-      playerIds: [encounter.challengerId, encounter.targetId],
-    });
+    await completeRed(ctx, encounter, me._id);
     return OK;
   },
 });
@@ -384,6 +398,99 @@ export const withdrawAbort = mutation({
     const { encounter, me } = loaded;
     if (!encounter.abortVotes.includes(me._id)) return fail("already_done");
     await ctx.db.patch("encounters", encounter._id, { abortVotes: encounter.abortVotes.filter((id) => id !== me._id) });
+    return OK;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// FR-51 Admin: list, resolve, void
+
+/** Newest encounters first, with names and the Päckli title. The client flags ACTIVE > 30 min. */
+export const adminList = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const encounters = await ctx.db.query("encounters").order("desc").take(400);
+    const names = new Map<Id<"players">, string>();
+    const nameOf = async (id: Id<"players">) => {
+      if (!names.has(id)) names.set(id, (await ctx.db.get("players", id))?.name ?? "?");
+      return names.get(id)!;
+    };
+    const rows = [];
+    for (const e of encounters) {
+      const paeckli = await ctx.db.get("paeckli", e.paeckliId);
+      rows.push({
+        encounterId: e._id,
+        createdAt: e._creationTime,
+        acceptedAt: e.acceptedAt ?? null,
+        endedAt: e.endedAt ?? null,
+        challengerName: await nameOf(e.challengerId),
+        targetName: await nameOf(e.targetId),
+        title: paeckli?.title ?? "?",
+        color: e.color,
+        value: e.value,
+        state: e.state,
+        result: e.result ?? null,
+        winnerName: e.winnerId ? await nameOf(e.winnerId) : null,
+        answer: e.answer ?? null,
+        voided: e.voided,
+      });
+    }
+    return rows;
+  },
+});
+
+/** Resolve an open encounter: set the result like the players would, or abort it. */
+export const adminResolve = mutation({
+  args: {
+    adminToken: v.string(),
+    encounterId: v.id("encounters"),
+    outcome: v.union(
+      v.literal("success"),
+      v.literal("fail"),
+      v.literal("challenger_won"),
+      v.literal("target_won"),
+      v.literal("abort"),
+    ),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const encounter = await ctx.db.get("encounters", args.encounterId);
+    if (!encounter) return fail("not_found");
+    if (args.outcome === "abort") {
+      if (encounter.state !== "PENDING" && encounter.state !== "ACTIVE") return fail("already_done");
+      await finish(ctx, encounter, "ABORTED");
+      return OK;
+    }
+    if (encounter.state !== "ACTIVE") return fail("already_done");
+    const isGreenOutcome = args.outcome === "success" || args.outcome === "fail";
+    if (isGreenOutcome !== (encounter.color === "green")) return fail("wrong_color");
+    if (isGreenOutcome) await completeGreen(ctx, encounter, args.outcome === "success");
+    else await completeRed(ctx, encounter, args.outcome === "challenger_won" ? encounter.targetId : encounter.challengerId);
+    return OK;
+  },
+});
+
+/**
+ * Void a COMPLETED encounter: reverses its ledger entries (reason "void") and
+ * stops it counting for the round rule. Its feed line stays; hide it if needed.
+ */
+export const adminVoid = mutation({
+  args: { adminToken: v.string(), encounterId: v.id("encounters") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const encounter = await ctx.db.get("encounters", args.encounterId);
+    if (!encounter || encounter.state !== "COMPLETED") return fail("not_found");
+    if (encounter.voided) return fail("already_done");
+    const entries = await ctx.db
+      .query("ledger")
+      .withIndex("by_ref", (q) => q.eq("refId", encounter._id))
+      .take(20);
+    const reversal = entries
+      .filter((l) => l.reason === "encounter")
+      .map((l) => (l.playerId ? { playerId: l.playerId, delta: -l.delta } : { familyId: l.familyId!, delta: -l.delta }));
+    await ctx.db.patch("encounters", encounter._id, { voided: true });
+    if (reversal.length > 0) await addPoints(ctx, reversal, "void", encounter._id);
     return OK;
   },
 });

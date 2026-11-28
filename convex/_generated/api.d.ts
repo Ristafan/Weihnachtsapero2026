@@ -9,6 +9,7 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as backup from "../backup.js";
 import type * as cards from "../cards.js";
 import type * as challenge from "../challenge.js";
 import type * as encounters from "../encounters.js";
@@ -29,6 +30,7 @@ import type * as lib_rules from "../lib/rules.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as paeckli from "../paeckli.js";
 import type * as players from "../players.js";
+import type * as testing from "../testing.js";
 import type * as time from "../time.js";
 import type * as tv from "../tv.js";
 
@@ -40,6 +42,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  backup: typeof backup;
   cards: typeof cards;
   challenge: typeof challenge;
   encounters: typeof encounters;
@@ -60,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   "lib/tokens": typeof lib_tokens;
   paeckli: typeof paeckli;
   players: typeof players;
+  testing: typeof testing;
   time: typeof time;
   tv: typeof tv;
 }>;

@@ -9,7 +9,8 @@
     "dev:frontend": "vite --host",
     "build": "tsc -b && vite build",
     "build:vercel": "bash scripts/vercel-build.sh",
-    "test": "vitest"
+    "test": "vitest",
+    "loadtest": "node scripts/loadtest.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
