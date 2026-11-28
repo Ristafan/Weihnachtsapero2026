@@ -254,7 +254,13 @@ export const sendBack = mutation({
  * Completes a green encounter: result, points for both players and families
  * on success, feed event. Shared by the players' buttons and admin "resolve".
  */
-async function completeGreen(ctx: MutationCtx, encounter: Doc<"encounters">, success: boolean, answer?: string) {
+async function completeGreen(
+  ctx: MutationCtx,
+  encounter: Doc<"encounters">,
+  success: boolean,
+  answer?: string,
+  actorId?: Id<"players">,
+) {
   const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
   await ctx.db.patch("encounters", encounter._id, {
     result: success ? "success" : "fail",
@@ -285,11 +291,12 @@ async function completeGreen(ctx: MutationCtx, encounter: Doc<"encounters">, suc
     text: render(template, { ...names, value: encounter.value, title: paeckli?.title ?? "", answer: answer ?? "" }),
     familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
     playerIds: [encounter.challengerId, encounter.targetId],
+    actorId,
   });
 }
 
 /** Completes a red encounter: winner +s, winner's family +s, loser's family −s, feed event. */
-async function completeRed(ctx: MutationCtx, encounter: Doc<"encounters">, loserId: Id<"players">) {
+async function completeRed(ctx: MutationCtx, encounter: Doc<"encounters">, loserId: Id<"players">, actorId?: Id<"players">) {
   const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
   const loserIsChallenger = encounter.challengerId === loserId;
   const winnerId = loserIsChallenger ? encounter.targetId : encounter.challengerId;
@@ -331,6 +338,7 @@ async function completeRed(ctx: MutationCtx, encounter: Doc<"encounters">, loser
     }),
     familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
     playerIds: [encounter.challengerId, encounter.targetId],
+    actorId,
   });
 }
 
@@ -345,14 +353,14 @@ export const greenResult = mutation({
   handler: async (ctx, args) => {
     const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
     if ("error" in loaded) return loaded.error;
-    const { encounter } = loaded;
+    const { encounter, me } = loaded;
     if (encounter.color !== "green") return fail("wrong_color");
     const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
     if (!paeckli) return fail("not_found");
 
     const answer = args.answer?.trim().slice(0, ANSWER_MAX_LENGTH) || undefined;
     if (args.success && paeckli.requiresAnswer && !answer) return fail("answer_required");
-    await completeGreen(ctx, encounter, args.success, answer);
+    await completeGreen(ctx, encounter, args.success, answer, me._id);
     return OK;
   },
 });
@@ -365,7 +373,7 @@ export const iLost = mutation({
     if ("error" in loaded) return loaded.error;
     const { encounter, me } = loaded;
     if (encounter.color !== "red") return fail("wrong_color");
-    await completeRed(ctx, encounter, me._id);
+    await completeRed(ctx, encounter, me._id, me._id);
     return OK;
   },
 });
@@ -523,6 +531,7 @@ export const mine = query({
       const other = await ctx.db.get("players", playerId);
       const family = other ? await ctx.db.get("families", other.familyId) : null;
       return {
+        playerId,
         name: other?.name ?? "?",
         familyName: family?.name ?? "",
         colorKey: family?.colorKey ?? "blau",

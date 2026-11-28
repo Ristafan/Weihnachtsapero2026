@@ -18,18 +18,19 @@ export const state = query({
 
     const families = await listFamilies(ctx);
     const colorOf = new Map(families.map((f) => [f._id, f.colorKey]));
+    const active = await ctx.db
+      .query("players")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .take(1000);
     const familyRanking = rank(families).map((f) => ({
       familyId: f._id,
       place: f.place,
       name: f.name,
       colorKey: f.colorKey,
+      // For the small member avatars on the TV (ids only, no points).
+      memberIds: active.filter((p) => p.familyId === f._id).map((p) => p._id),
       ...(showPoints ? { points: f.points } : {}),
     }));
-
-    const active = await ctx.db
-      .query("players")
-      .withIndex("by_status", (q) => q.eq("status", "active"))
-      .take(1000);
     const ranked = rank(active);
     const topPlayers = ranked.slice(0, TOP_N).map((p) => ({
       playerId: p._id,
@@ -56,14 +57,36 @@ export const state = query({
       finale = {
         step: game?.finaleStep ?? 0,
         familiesLastToFirst: [...familyRanking].reverse(),
-        winners: winner ? ranked.filter((p) => p.points === winner.points).map((p) => ({ name: p.name, points: p.points, colorKey: colorOf.get(p.familyId) ?? "blau" })) : [],
+        winners: winner ? ranked.filter((p) => p.points === winner.points).map((p) => ({ playerId: p._id, name: p.name, points: p.points, colorKey: colorOf.get(p.familyId) ?? "blau" })) : [],
       };
     }
+
+    // LOBBY: "who's here" family photos (names only, no points).
+    const lobbyFamilies =
+      phase === "LOBBY"
+        ? families.map((f) => ({
+            familyId: f._id,
+            name: f.name,
+            colorKey: f.colorKey,
+            members: active
+              .filter((p) => p.familyId === f._id)
+              .sort((a, b) => a._creationTime - b._creationTime)
+              .map((p) => ({ playerId: p._id, name: p.name })),
+          }))
+        : null;
 
     return {
       phase,
       countdownEndsAt: game?.countdownEndsAt ?? null,
-      hat: holder ? { name: holder.name, changedAt: game?.hatChangedAt ?? null } : null,
+      hat: holder
+        ? {
+            playerId: holder._id,
+            name: holder.name,
+            colorKey: colorOf.get(holder.familyId) ?? "blau",
+            changedAt: game?.hatChangedAt ?? null,
+          }
+        : null,
+      lobbyFamilies,
       familyRanking,
       topPlayers,
       feed,

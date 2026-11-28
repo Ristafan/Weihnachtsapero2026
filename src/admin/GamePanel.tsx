@@ -28,8 +28,8 @@ export function GamePanel({ adminToken }: { adminToken: string }) {
   if (!data || !status) return null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-pine-light p-5">
-      <h2 className="text-2xl font-bold">Spiel</h2>
+    <section className="flex flex-col gap-3 rounded-lg border border-cream/15 bg-pine-deep/70 p-4">
+      <h2 className="text-xl font-bold">Spiel</h2>
       <p className="text-xl">
         Phase: <strong>{PHASE_LABEL[data.phase] ?? data.phase}</strong>
       </p>

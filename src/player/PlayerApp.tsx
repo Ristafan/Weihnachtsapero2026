@@ -1,11 +1,14 @@
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import { useClockSync } from "../lib/clock";
+import { familyColor, familyLabel } from "../lib/format";
 import { getSessionToken, setSessionToken } from "../lib/session";
+import { Animal } from "../ui/Animal";
+import { HomeIcon, SwordsIcon } from "../ui/Icons";
 import { PhaseBanner } from "../ui/PhaseBanner";
-import { Screen, Title } from "../ui/Screen";
+import { Brand, Screen, Title } from "../ui/Screen";
 import { ChallengeTab } from "./ChallengeTab";
 import { FamilyTab } from "./FamilyTab";
 import { ActiveEncounter } from "./overlays/ActiveEncounter";
@@ -14,7 +17,8 @@ import { ResultToast } from "./overlays/ResultToast";
 import { WaitingForTarget } from "./overlays/WaitingForTarget";
 
 export type Mine = NonNullable<FunctionReturnType<typeof api.encounters.mine>>;
-type Tab = "family" | "challenge";
+export type Me = NonNullable<FunctionReturnType<typeof api.players.me>>;
+export type Tab = "family" | "challenge";
 
 /** `/` — the player app (§10.3). Without a session: "Scanne deine Karte". */
 export function PlayerApp() {
@@ -26,34 +30,41 @@ export function PlayerApp() {
     if (sessionToken && me === null) setSessionToken(undefined);
   }, [sessionToken, me]);
 
-  if (!sessionToken || me === null) {
-    return (
-      <Screen>
-        <Title>Die Weihnachtsfamilien</Title>
-        <p className="text-2xl">Scanne deine Karte, um mitzuspielen.</p>
-      </Screen>
-    );
-  }
+  if (!sessionToken || me === null) return <ScanCard />;
   if (me === undefined) {
     return (
       <Screen>
-        <p className="text-xl">Wird geladen …</p>
+        <p className="m-auto text-xl opacity-80">Wird geladen …</p>
       </Screen>
     );
   }
   if (me.status === "gone") {
     return (
       <Screen>
-        <Title>Tschüss, {me.name}!</Title>
-        <p className="text-xl">Danke fürs Mitspielen. Deine Punkte bleiben bei deiner Familie.</p>
-        <p className="text-xl">Doch noch da? Scanne einfach wieder deine Karte.</p>
+        <Brand />
+        <div className="my-auto flex flex-col gap-4">
+          <Title>Tschüss, {me.name}!</Title>
+          <p className="text-xl">Danke fürs Mitspielen. Deine Punkte bleiben bei deiner Familie.</p>
+          <p className="text-xl opacity-80">Doch noch da? Scanne einfach wieder deine Karte.</p>
+        </div>
       </Screen>
     );
   }
   return <LoggedIn sessionToken={sessionToken} me={me} />;
 }
 
-type Me = NonNullable<FunctionReturnType<typeof api.players.me>>;
+function ScanCard() {
+  return (
+    <Screen>
+      <Brand />
+      <div className="my-auto flex flex-col items-start gap-4">
+        <img src="/icon.svg" alt="" className="h-20 w-20 rounded-2xl shadow-lg" />
+        <Title>Scanne deine Karte, um mitzuspielen.</Title>
+        <p className="text-xl opacity-80">Öffne die Kamera und halte sie auf den QR-Code deiner Karte.</p>
+      </div>
+    </Screen>
+  );
+}
 
 function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
   useClockSync();
@@ -70,35 +81,68 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
     overlay = <WaitingForTarget sessionToken={sessionToken} encounter={open} />;
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <PhaseBanner />
-      <div className="flex-1 pb-24">
-        {tab === "family" ? <FamilyTab sessionToken={sessionToken} me={me} /> : <ChallengeTab sessionToken={sessionToken} />}
-      </div>
+    <PlayerShell me={me} tab={tab} onTab={setTab}>
+      {tab === "family" ? <FamilyTab sessionToken={sessionToken} me={me} /> : <ChallengeTab sessionToken={sessionToken} me={me} />}
       {!overlay && mine?.lastEnded && <ResultToast ended={mine.lastEnded} />}
       {overlay}
+    </PlayerShell>
+  );
+}
+
+/** Top bar + content + bottom tab bar. Presentational, so the dev preview can render it. */
+export function PlayerShell({ me, tab, onTab, children }: { me: Me; tab: Tab; onTab: (t: Tab) => void; children: ReactNode }) {
+  const color = me.family ? familyColor(me.family.colorKey) : null;
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header
+        className="sticky top-0 z-30 border-b border-cream/10 bg-pine-deep/85 backdrop-blur"
+        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+      >
+        <div className="mx-auto flex w-full max-w-md items-center gap-3 px-4 py-2">
+          <div className="flex h-11 w-11 shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light ring-2" style={{ ["--tw-ring-color" as string]: color?.hex }}>
+            <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={40} bust />
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="font-display truncate text-lg font-bold">{me.name}</p>
+            {me.family && <p className="truncate text-sm opacity-75">{familyLabel(me.family.name)}</p>}
+          </div>
+          <div className="rounded-full bg-cream/10 px-3 py-1 text-right leading-tight">
+            <p className="font-display tabular text-lg font-bold">{me.points}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">Punkte</p>
+          </div>
+        </div>
+        <PhaseBanner />
+      </header>
+
+      <div className="flex-1 pb-28">{children}</div>
+
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-cream/20 bg-pine"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-cream/10 bg-pine-deep/90 backdrop-blur"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        <TabButton active={tab === "family"} onClick={() => setTab("family")}>
-          Meine Familie
-        </TabButton>
-        <TabButton active={tab === "challenge"} onClick={() => setTab("challenge")}>
-          Herausfordern
-        </TabButton>
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-2 px-4 py-2">
+          <TabButton active={tab === "family"} onClick={() => onTab("family")} icon={<HomeIcon />}>
+            Meine Familie
+          </TabButton>
+          <TabButton active={tab === "challenge"} onClick={() => onTab("challenge")} icon={<SwordsIcon />}>
+            Herausfordern
+          </TabButton>
+        </div>
       </nav>
     </div>
   );
 }
 
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
+function TabButton({ active, onClick, icon, children }: { active: boolean; onClick: () => void; icon: ReactNode; children: string }) {
   return (
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`h-16 text-lg font-bold ${active ? "border-t-4 border-gold text-gold" : "border-t-4 border-transparent text-cream/80"}`}
+      className={`flex h-14 items-center justify-center gap-2 rounded-xl text-base font-bold transition ${
+        active ? "bg-gold text-pine-deep" : "text-cream/75 active:bg-cream/10"
+      }`}
     >
+      {icon}
       {children}
     </button>
   );

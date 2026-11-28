@@ -38,13 +38,20 @@ export function render(template: string, vars: FeedVars): string {
 /** Inserts a feed event. Text is rendered once and frozen (§6.9). */
 export async function addFeed(
   ctx: MutationCtx,
-  event: { type: FeedType; text: string; familyIds?: Id<"families">[]; playerIds?: Id<"players">[] },
+  event: {
+    type: FeedType;
+    text: string;
+    familyIds?: Id<"families">[];
+    playerIds?: Id<"players">[];
+    actorId?: Id<"players">;
+  },
 ) {
   await ctx.db.insert("feed", {
     type: event.type,
     text: event.text,
     familyIds: event.familyIds ?? [],
     playerIds: event.playerIds ?? [],
+    actorId: event.actorId,
     hidden: false,
   });
 }

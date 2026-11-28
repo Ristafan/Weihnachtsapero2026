@@ -1,15 +1,14 @@
-// Shared Tailwind classes for the admin board (functional styling; the UI
-// overhaul will replace these).
+// Shared Tailwind classes for the admin board: plain and practical on purpose.
 
 export const inputClass =
-  "min-h-12 rounded-xl border-2 border-cream/40 bg-pine px-3 text-lg text-cream outline-none focus:border-gold";
+  "min-h-11 rounded-md border border-cream/30 bg-pine-deep px-3 text-base text-cream outline-none focus:border-gold";
 
-export const panelClass = "flex flex-col gap-3 rounded-3xl bg-pine-light p-5";
+export const panelClass = "flex flex-col gap-3 rounded-lg border border-cream/15 bg-pine-deep/70 p-4";
 
 export const smallButton =
-  "min-h-12 rounded-xl border-2 border-cream/40 px-3 text-base font-bold disabled:opacity-40";
+  "min-h-11 rounded-md border border-cream/35 px-3 text-sm font-bold hover:bg-cream/10 disabled:opacity-40";
 
-export const smallPrimary = "min-h-12 rounded-xl bg-gold px-3 text-base font-bold text-pine disabled:opacity-40";
+export const smallPrimary = "min-h-11 rounded-md bg-gold px-3 text-sm font-bold text-pine-deep disabled:opacity-40";
 
 /** "14:05" in local time. */
 export const clockTime = (ms: number) =>

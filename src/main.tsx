@@ -5,6 +5,7 @@ import { Analytics, type BeforeSendEvent } from "@vercel/analytics/react";
 import { RouterProvider } from "react-router";
 import { router } from "./router";
 import { ConnectionBar } from "./ui/ConnectionBar";
+import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "./index.css";
 
 // Create the client at module scope, never inside a component

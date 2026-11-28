@@ -217,6 +217,7 @@ export const setPlayerStatus = mutation({
         text: `${player.name} verabschiedet sich.`,
         familyIds: [player.familyId],
         playerIds: [player._id],
+        actorId: player._id,
       });
     }
     await ctx.db.patch("players", player._id, { status: args.status });

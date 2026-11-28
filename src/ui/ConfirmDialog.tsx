@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Button } from "./Button";
-import { Overlay } from "./Overlay";
+import { Sheet } from "./Overlay";
 
-/** Own confirmation dialog; never `window.confirm` (CLAUDE.md). */
+/** Own confirmation dialog as a bottom sheet; never `window.confirm` (CLAUDE.md). */
 export function ConfirmDialog(props: {
   title: string;
   children?: ReactNode;
@@ -13,17 +13,20 @@ export function ConfirmDialog(props: {
   onCancel: () => void;
 }) {
   return (
-    <Overlay label={props.title} tone="cream">
-      <h2 className="mt-8 text-3xl font-bold leading-tight">{props.title}</h2>
-      {props.children}
-      <div className="mt-auto flex flex-col gap-3">
+    <Sheet label={props.title}>
+      <h2 className="text-[1.65rem] font-extrabold leading-tight tracking-tight">{props.title}</h2>
+      {props.children && <div className="flex flex-col gap-2 text-lg leading-snug">{props.children}</div>}
+      <div className="mt-2 flex flex-col gap-3">
         <Button onClick={props.onConfirm} pending={props.pending}>
           {props.confirmLabel}
         </Button>
-        <Button variant="secondary" className="border-2 border-pine/30" onClick={props.onCancel}>
+        <button
+          onClick={props.onCancel}
+          className="font-display min-h-14 w-full rounded-xl text-xl font-bold text-pine-deep ring-1 ring-inset ring-pine/25"
+        >
           {props.cancelLabel ?? "Zurück"}
-        </Button>
+        </button>
       </div>
-    </Overlay>
+    </Sheet>
   );
 }

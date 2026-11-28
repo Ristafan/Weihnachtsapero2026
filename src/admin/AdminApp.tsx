@@ -3,12 +3,13 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { AGE_GROUPS, cardUrl, familyLabel, reasonText, type AgeGroup } from "../lib/format";
+import { AGE_GROUPS, cardUrl, familyLabel, familyPhrase, reasonText, type AgeGroup } from "../lib/format";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FamilyBlock } from "../ui/FamilyBlock";
 import { QrCode } from "../ui/QrCode";
 import { Screen, Title } from "../ui/Screen";
+import { AnalyticsPanel } from "./AnalyticsPanel";
 import { EncountersPanel } from "./EncountersPanel";
 import { FamiliesPanel } from "./FamiliesPanel";
 import { FeedPanel } from "./FeedPanel";
@@ -28,6 +29,7 @@ const TABS = [
   { key: "feed", label: "Feed" },
   { key: "paeckli", label: "Päckli" },
   { key: "karten", label: "Karten" },
+  { key: "analytik", label: "Analytik" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -48,8 +50,9 @@ export function AdminApp() {
   const token = admin.token;
 
   return (
+    <div className="min-h-dvh bg-pine-deep">
     <main
-      className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-5 px-4"
+      className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-4 px-4"
       style={{ paddingTop: "max(1rem, env(safe-area-inset-top))", paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
     >
       <div className="flex items-center justify-between gap-4">
@@ -64,7 +67,7 @@ export function AdminApp() {
             key={t.key}
             onClick={() => setParams({ tab: t.key }, { replace: true })}
             aria-current={tab === t.key ? "page" : undefined}
-            className={`min-h-12 rounded-xl px-4 font-bold ${tab === t.key ? "bg-gold text-pine" : "bg-pine-light"}`}
+            className={`min-h-11 rounded-md px-3 text-sm font-bold ${tab === t.key ? "bg-gold text-pine-deep" : "border border-cream/20 hover:bg-cream/10"}`}
           >
             {t.label}
           </button>
@@ -87,7 +90,9 @@ export function AdminApp() {
       {tab === "feed" && <FeedPanel adminToken={token} />}
       {tab === "paeckli" && <PaeckliPanel adminToken={token} />}
       {tab === "karten" && <Cards adminToken={token} />}
+      {tab === "analytik" && <AnalyticsPanel adminToken={token} />}
     </main>
+    </div>
   );
 }
 
@@ -178,8 +183,8 @@ function Cards({ adminToken }: { adminToken: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-3xl bg-pine-light p-5">
-      <h2 className="text-2xl font-bold">Karten</h2>
+    <section className="flex flex-col gap-4 rounded-lg border border-cream/15 bg-pine-deep/70 p-4">
+      <h2 className="text-xl font-bold">Karten</h2>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex items-center gap-3">
           <span>Anzahl</span>
@@ -289,8 +294,8 @@ function AddPlayer({ adminToken }: { adminToken: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-3xl bg-pine-light p-5">
-      <h2 className="text-2xl font-bold">Spieler hinzufügen</h2>
+    <section className="flex flex-col gap-4 rounded-lg border border-cream/15 bg-pine-deep/70 p-4">
+      <h2 className="text-xl font-bold">Spieler hinzufügen</h2>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <input
           value={name}
@@ -326,7 +331,7 @@ function AddPlayer({ adminToken }: { adminToken: string }) {
         <div className="flex flex-col gap-3">
           <FamilyBlock colorKey={added.family.colorKey}>
             <p className="text-xl font-bold">
-              {added.playerName} ist in {familyLabel(added.family.name)}
+              {added.playerName} ist in {familyPhrase(added.family.name)}
             </p>
           </FamilyBlock>
           <p>Mit dem Handy von {added.playerName} scannen:</p>

@@ -125,10 +125,15 @@ describe("family tab (FR-13, FR-20)", () => {
       ok: false,
       reason: "invalid_family_name",
     });
+    // A2's chat: the game-wide start (system message), then A1's rename, sent by A1.
     const me = await s.t.query(api.players.me, { sessionToken: s.a2.token });
-    expect(me!.feed.map((f) => f.text)).toEqual(["Familie Blau heisst jetzt «Die Elche»."]);
-    // Other families don't see it in their family feed.
-    expect((await s.t.query(api.players.me, { sessionToken: s.b1.token }))!.feed).toEqual([]);
+    expect(me!.feed.map((f) => [f.text, f.actor?.name ?? null, f.actor?.isMe ?? null])).toEqual([
+      ["Das Spiel hat begonnen. Viel Spass!", null, null],
+      ["Familie Blau heisst jetzt «Die Elche».", "A1", false],
+    ]);
+    expect((await s.t.query(api.players.me, { sessionToken: s.a1.token }))!.feed.at(-1)!.actor?.isMe).toBe(true);
+    // Other families only see the game-wide event.
+    expect((await s.t.query(api.players.me, { sessionToken: s.b1.token }))!.feed.map((f) => f.type)).toEqual(["game_started"]);
   });
 });
 

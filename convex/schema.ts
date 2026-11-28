@@ -150,6 +150,8 @@ export default defineSchema({
     text: v.string(), // rendered German text, frozen at creation
     familyIds: v.array(v.id("families")),
     playerIds: v.array(v.id("players")),
+    // Who triggered it; shown as the "sender" in the family chat. None = system message.
+    actorId: v.optional(v.id("players")),
     hidden: v.boolean(),
   }),
 });

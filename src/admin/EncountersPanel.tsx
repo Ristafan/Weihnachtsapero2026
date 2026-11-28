@@ -46,7 +46,7 @@ export function EncountersPanel({ adminToken }: { adminToken: string }) {
 
   return (
     <section className={panelClass}>
-      <h2 className="text-2xl font-bold">Begegnungen</h2>
+      <h2 className="text-xl font-bold">Begegnungen</h2>
       {stuck > 0 && (
         <p className="rounded-xl bg-gold px-3 py-2 font-bold text-pine">
           {stuck} {stuck === 1 ? "Begegnung läuft" : "Begegnungen laufen"} seit über 30 Minuten.

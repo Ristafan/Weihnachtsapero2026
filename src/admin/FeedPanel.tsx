@@ -11,7 +11,7 @@ export function FeedPanel({ adminToken }: { adminToken: string }) {
   if (!feed) return null;
   return (
     <section className={panelClass}>
-      <h2 className="text-2xl font-bold">Feed</h2>
+      <h2 className="text-xl font-bold">Feed</h2>
       {error && <p role="alert">{error}</p>}
       {feed.length === 0 && <p className="opacity-80">Noch keine Einträge.</p>}
       <ul className="flex flex-col gap-2">

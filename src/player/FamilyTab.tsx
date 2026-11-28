@@ -1,73 +1,71 @@
 import { useMutation } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
-import { familyLabel } from "../lib/format";
+import { familyColor, familyLabel } from "../lib/format";
 import { useRun } from "../lib/useRun";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FamilyBlock } from "../ui/FamilyBlock";
-import { Overlay } from "../ui/Overlay";
+import { FamilyPhoto } from "../ui/FamilyPhoto";
+import { PencilIcon } from "../ui/Icons";
+import { Sheet } from "../ui/Overlay";
+import { Notice, Section } from "../ui/Section";
+import { FamilyChat } from "./FamilyChat";
+import type { Me } from "./PlayerApp";
 
-type Me = NonNullable<FunctionReturnType<typeof api.players.me>>;
-
-/** FR-19/20/21: own family, points, members (no individual points), family feed, rename, Tschüss. */
+/** FR-19/20/21: own family hero, family photo, family chat, rename, Tschüss. */
 export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }) {
   const leave = useMutation(api.players.leave);
   const { run, pending, error } = useRun();
   const [renaming, setRenaming] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const color = me.family ? familyColor(me.family.colorKey) : null;
+  const present = me.members.filter((m) => !m.gone).length;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 pt-6">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-4">
       {me.family && (
         <FamilyBlock colorKey={me.family.colorKey}>
-          <p className="text-3xl font-bold leading-tight">{familyLabel(me.family.name)}</p>
-          <p className="mt-3 text-xl">Familienpunkte: {me.family.points}</p>
-          <button
-            onClick={() => setRenaming(true)}
-            className="mt-4 min-h-12 rounded-xl border-2 border-current px-4 text-lg font-bold"
-          >
-            Umbenennen
-          </button>
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-75">Deine Familie</p>
+            <button
+              onClick={() => setRenaming(true)}
+              className="-mr-1 -mt-1 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold ring-1 ring-inset ring-current/40"
+            >
+              <PencilIcon /> Umbenennen
+            </button>
+          </div>
+          <p className="font-display mt-1 text-[2.1rem] font-extrabold leading-[1.02] tracking-tight">{familyLabel(me.family.name)}</p>
+          <div className="mt-5 flex items-end gap-6">
+            <div>
+              <p className="font-display tabular text-5xl font-extrabold leading-none">{me.family.points}</p>
+              <p className="mt-1 text-sm font-semibold opacity-80">Familienpunkte</p>
+            </div>
+            <div>
+              <p className="font-display tabular text-3xl font-bold leading-none">{present}</p>
+              <p className="mt-1 text-sm font-semibold opacity-80">{present === 1 ? "Mitglied" : "Mitglieder"}</p>
+            </div>
+          </div>
         </FamilyBlock>
       )}
-      <p className="text-xl">
-        {me.name}, deine Punkte: <strong>{me.points}</strong>
-      </p>
 
-      <section>
-        <h2 className="mb-2 text-xl font-bold text-gold">Mitglieder</h2>
-        <ul className="flex flex-col gap-1 text-lg">
-          {me.members.map((m) => (
-            <li key={m.playerId} className={m.gone ? "opacity-60" : ""}>
-              {m.name}
-              {m.isMe && " (du)"}
-              {m.gone && " – ist gegangen"}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Section label="Familienfoto" flush>
+        <div
+          className="px-2 pb-3 pt-4"
+          style={{ background: color ? `radial-gradient(ellipse at 50% 100%, ${color.hex}33, transparent 70%)` : undefined }}
+        >
+          <FamilyPhoto members={me.members} color={color?.hex ?? "#2F6FDB"} />
+        </div>
+      </Section>
 
-      <section>
-        <h2 className="mb-2 text-xl font-bold text-gold">Was bei euch läuft</h2>
-        {me.feed.length === 0 ? (
-          <p className="text-lg opacity-80">Noch nichts passiert.</p>
-        ) : (
-          <ul className="flex flex-col gap-3 text-lg">
-            {me.feed.map((f) => (
-              <li key={f.feedId} className="rounded-xl bg-pine-light px-4 py-3">
-                {f.text}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Section label="Was bei euch läuft">
+        <FamilyChat feed={me.feed} />
+      </Section>
 
       {me.status === "active" && (
-        <div className="mt-6 pb-4">
-          {error && <p role="alert">{error}</p>}
-          <Button variant="ghost" onClick={() => setConfirmLeave(true)}>
+        <div className="mt-2 flex flex-col gap-2 pb-2">
+          {error && <Notice tone="error">{error}</Notice>}
+          <Button variant="danger" className="text-lg" onClick={() => setConfirmLeave(true)}>
             Tschüss – ich gehe nach Hause
           </Button>
         </div>
@@ -84,13 +82,11 @@ export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }
           }}
           onCancel={() => setConfirmLeave(false)}
         >
-          <p className="text-xl">Deine Punkte bleiben deiner Familie. Niemand kann dich mehr herausfordern.</p>
-          <p className="text-xl">Wenn du doch bleibst: Scanne einfach wieder deine Karte.</p>
+          <p>Deine Punkte bleiben deiner Familie. Niemand kann dich mehr herausfordern.</p>
+          <p>Wenn du doch bleibst: Scanne einfach wieder deine Karte.</p>
         </ConfirmDialog>
       )}
-      {renaming && me.family && (
-        <RenameSheet sessionToken={sessionToken} current={me.family.name} onClose={() => setRenaming(false)} />
-      )}
+      {renaming && me.family && <RenameSheet sessionToken={sessionToken} current={me.family.name} onClose={() => setRenaming(false)} />}
     </div>
   );
 }
@@ -107,9 +103,9 @@ function RenameSheet({ sessionToken, current, onClose }: { sessionToken: string;
   }
 
   return (
-    <Overlay label="Familie umbenennen">
-      <form onSubmit={submit} className="flex flex-1 flex-col gap-5">
-        <h2 className="text-3xl font-bold text-gold">Familie umbenennen</h2>
+    <Sheet label="Familie umbenennen">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <h2 className="text-[1.65rem] font-extrabold leading-tight tracking-tight">Familie umbenennen</h2>
         <p className="text-lg">Alle sehen den neuen Namen, auch auf dem Fernseher.</p>
         <input
           value={name}
@@ -118,18 +114,20 @@ function RenameSheet({ sessionToken, current, onClose }: { sessionToken: string;
           autoComplete="off"
           autoCapitalize="words"
           enterKeyHint="done"
-          className="min-h-14 rounded-2xl border-2 border-cream/40 bg-pine-light px-4 text-xl text-cream outline-none focus:border-gold"
+          className="min-h-14 rounded-xl border-2 border-pine/25 bg-white px-4 text-xl text-pine-deep outline-none focus:border-gold"
         />
-        {error && <p role="alert">{error}</p>}
-        <div className="mt-auto flex flex-col gap-3">
-          <Button type="submit" pending={pending} disabled={!name.trim()}>
-            Speichern
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Zurück
-          </Button>
-        </div>
+        {error && <p role="alert" className="font-semibold text-paeckli-red">{error}</p>}
+        <Button type="submit" pending={pending} disabled={!name.trim()}>
+          Speichern
+        </Button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="font-display min-h-14 w-full rounded-xl text-xl font-bold ring-1 ring-inset ring-pine/25"
+        >
+          Zurück
+        </button>
       </form>
-    </Overlay>
+    </Sheet>
   );
 }

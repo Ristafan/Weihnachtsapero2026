@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
 import { requireAdmin, requirePlayer } from "./lib/auth";
 import { addFeed } from "./lib/feed";
@@ -7,7 +7,7 @@ import { addFeed } from "./lib/feed";
 export const FAMILY_NAME_MAX = 24;
 
 /** FR-13: 1–24 characters, trimmed; every rename creates a feed event. */
-async function applyRename(ctx: MutationCtx, family: Doc<"families">, raw: string) {
+async function applyRename(ctx: MutationCtx, family: Doc<"families">, raw: string, actorId?: Id<"players">) {
   const name = raw.trim().replace(/\s+/g, " ");
   const length = [...name].length;
   if (length < 1 || length > FAMILY_NAME_MAX) return { ok: false as const, reason: "invalid_family_name" as const };
@@ -17,6 +17,8 @@ async function applyRename(ctx: MutationCtx, family: Doc<"families">, raw: strin
     type: "family_renamed",
     text: `${family.name} heisst jetzt «${name}».`,
     familyIds: [family._id],
+    playerIds: actorId ? [actorId] : [],
+    actorId,
   });
   return { ok: true as const };
 }
@@ -29,7 +31,7 @@ export const rename = mutation({
     if (me.status !== "active") return { ok: false as const, reason: "self_inactive" as const };
     const family = await ctx.db.get("families", me.familyId);
     if (!family) return { ok: false as const, reason: "unknown_family" as const };
-    return await applyRename(ctx, family, args.name);
+    return await applyRename(ctx, family, args.name, me._id);
   },
 });
 
