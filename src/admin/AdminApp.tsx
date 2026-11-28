@@ -9,8 +9,6 @@ import { FamilyBlock } from "../ui/FamilyBlock";
 import { QrCode } from "../ui/QrCode";
 import { Screen, Title } from "../ui/Screen";
 import { useAdmin } from "./useAdmin";
-import { Analytics } from "@vercel/analytics/next"
-
 
 const inputClass =
   "min-h-12 rounded-xl border-2 border-cream/40 bg-pine-light px-3 text-lg text-cream outline-none focus:border-gold";
@@ -35,7 +33,6 @@ export function AdminApp() {
         <button className="min-h-12 rounded-xl px-4 underline" onClick={() => admin.save(undefined)}>
           Abmelden
         </button>
-        <Analytics />
       </div>
       <Cards adminToken={admin.token} />
       <AddPlayer adminToken={admin.token} />
