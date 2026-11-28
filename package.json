@@ -12,6 +12,7 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "convex": "^1.51.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
