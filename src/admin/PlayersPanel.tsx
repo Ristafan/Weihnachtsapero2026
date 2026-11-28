@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { AGE_GROUPS, cardUrl, familyColor, familyLabel } from "../lib/format";
+import { uploadPhoto } from "../lib/photo";
 import { useRun } from "../lib/useRun";
+import { Animal } from "../ui/Animal";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { QrCode } from "../ui/QrCode";
 import { inputClass, panelClass, smallButton, smallPrimary } from "./styles";
@@ -32,13 +34,15 @@ export function PlayersPanel({ adminToken }: { adminToken: string }) {
       <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Suchen" className={inputClass} />
       <ul className="flex flex-col gap-2">
         {shown.map((p) => (
-          <li key={p.playerId} className={`rounded-xl bg-pine ${p.status === "gone" ? "opacity-60" : ""}`}>
+          <li key={p.playerId} className={`rounded-md border border-cream/10 bg-pine ${p.status === "gone" ? "opacity-60" : ""}`}>
             <button
               onClick={() => setOpenId(openId === p.playerId ? null : p.playerId)}
               aria-expanded={openId === p.playerId}
               className="flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left"
             >
-              <span className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: familyColor(p.colorKey).hex }} />
+              <span className="flex h-9 w-9 shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light">
+                <Animal seed={p.playerId} sweater={familyColor(p.colorKey).hex} photoUrl={p.photoUrl} size={32} bust />
+              </span>
               <span className="font-bold">{p.name}</span>
               <span className="text-base opacity-80">
                 {familyLabel(p.familyName)} · {ageLabel(p.ageGroup)} · {p.points} P.
@@ -69,8 +73,33 @@ function PlayerActions(props: { adminToken: string; player: Row; families: Famil
   const [delta, setDelta] = useState("");
   const [note, setNote] = useState("");
   const [showQr, setShowQr] = useState(false);
-  const [confirm, setConfirm] = useState<"gone" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"gone" | "delete" | "photo" | null>(null);
+  const generateUploadUrl = useMutation(api.photos.adminGenerateUploadUrl);
+  const setPhoto = useMutation(api.photos.adminSet);
+  const removePhoto = useMutation(api.photos.adminRemove);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const args = { adminToken, playerId: player.playerId };
+
+  async function onPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoError(null);
+    try {
+      setPhotoError(
+        await uploadPhoto(
+          file,
+          () => generateUploadUrl({ adminToken }),
+          (storageId) => setPhoto({ ...args, storageId: storageId as Id<"_storage"> }),
+        ),
+      );
+    } catch {
+      setPhotoError("Hochladen hat nicht geklappt.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
   const deltaValid = /^-?\d+$/.test(delta.trim()) && Number(delta) !== 0;
 
   return (
@@ -129,6 +158,31 @@ function PlayerActions(props: { adminToken: string; player: Row; families: Famil
         </button>
       </div>
 
+      {/* FR-57: profile photo */}
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            void onPhoto(file);
+          }}
+        />
+        <button className={smallButton} disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+          {photoBusy ? "Lädt hoch …" : player.photoUrl ? "Foto ersetzen" : "Foto hochladen"}
+        </button>
+        {player.photoUrl && (
+          <button className={smallButton} disabled={photoBusy || pending} onClick={() => setConfirm("photo")}>
+            Foto entfernen
+          </button>
+        )}
+        {photoError && <span role="alert" className="text-sm">{photoError}</span>}
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <button className={smallButton} onClick={() => setShowQr((s) => !s)}>
           {showQr ? "QR ausblenden" : "Login-QR zeigen"}
@@ -170,6 +224,20 @@ function PlayerActions(props: { adminToken: string; player: Row; families: Famil
           <p className="text-xl">Eine laufende Herausforderung wird beendet. Die Punkte bleiben.</p>
         </ConfirmDialog>
       )}
+      {confirm === "photo" && (
+        <ConfirmDialog
+          title={`Foto von ${player.name} entfernen?`}
+          confirmLabel="Ja, Foto entfernen"
+          pending={pending}
+          onConfirm={async () => {
+            await run(() => removePhoto(args));
+            setConfirm(null);
+          }}
+          onCancel={() => setConfirm(null)}
+        >
+          <p>Statt des Fotos wird wieder das Tier gezeigt. Die Datei wird gelöscht.</p>
+        </ConfirmDialog>
+      )}
       {confirm === "delete" && (
         <ConfirmDialog
           title={`${player.name} löschen?`}
@@ -182,7 +250,7 @@ function PlayerActions(props: { adminToken: string; player: Row; families: Famil
           onCancel={() => setConfirm(null)}
         >
           <p className="text-xl">
-            Die Person verschwindet überall, ihre Karte funktioniert nicht mehr. Bisherige Punkte bleiben im Punktebuch, bis du sie
+            Die Person verschwindet überall, ihre Karte funktioniert nicht mehr, ein Foto wird gelöscht. Bisherige Punkte bleiben im Punktebuch, bis du sie
             korrigierst.
           </p>
         </ConfirmDialog>

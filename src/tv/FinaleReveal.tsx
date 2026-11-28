@@ -63,7 +63,7 @@ export function FinaleReveal({ finale }: { finale: Finale }) {
           <div className="mt-[0.3em] flex items-end justify-center gap-[1.2em]">
             {finale.winners.map((w) => (
               <div key={w.playerId} className="flex flex-col items-center" style={{ animation: "pop 0.8s ease-out" }}>
-                <Animal seed={w.playerId} sweater={familyColor(w.colorKey).hex} size={220} hat className="h-[6.5em] w-auto" />
+                <Animal seed={w.playerId} sweater={familyColor(w.colorKey).hex} size={220} hat photoUrl={w.photoUrl} className="h-[6.5em] w-auto" />
                 <p className="font-display text-[2.6em] font-extrabold leading-none tracking-tight">{w.name}</p>
                 <p className="font-display tabular mt-[0.2em] text-[1.3em] font-bold text-gold">{w.points} Punkte</p>
               </div>

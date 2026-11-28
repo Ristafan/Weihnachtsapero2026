@@ -108,14 +108,14 @@ function Board({ state }: { state: TvState }) {
                 <PlaceBadge place={f.place} />
                 <span className="font-display min-w-0 flex-1 truncate text-[1.25em] font-bold leading-tight">{familyLabel(f.name)}</span>
                 <span className="flex shrink-0 -space-x-[0.35em]">
-                  {f.memberIds.slice(0, 7).map((id) => (
+                  {f.members.slice(0, 7).map(({ playerId: id, photoUrl }) => (
                     <span key={id} className="flex h-[1.45em] w-[1.45em] items-end justify-center overflow-hidden rounded-full bg-pine-light ring-[0.08em] ring-pine-deep">
-                      <Animal seed={id} sweater={color.hex} size={40} bust className="h-[1.4em] w-auto" />
+                      <Animal seed={id} sweater={color.hex} size={40} bust photoUrl={photoUrl} className="h-[1.4em] w-auto" />
                     </span>
                   ))}
-                  {f.memberIds.length > 7 && (
+                  {f.members.length > 7 && (
                     <span className="flex h-[1.45em] w-[1.45em] items-center justify-center rounded-full bg-pine-light text-[0.55em] font-bold ring-[0.08em] ring-pine-deep">
-                      +{f.memberIds.length - 7}
+                      +{f.members.length - 7}
                     </span>
                   )}
                 </span>
@@ -136,7 +136,7 @@ function Board({ state }: { state: TvState }) {
                 <li key={p.playerId} ref={playerRef(p.playerId)} className="flex items-center gap-[0.45em] rounded-[0.45em] bg-pine-deep/45 px-[0.35em] py-[0.15em]">
                   <PlaceBadge place={p.place} />
                   <span className="flex h-[1.7em] w-[1.7em] shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light">
-                    <Animal seed={p.playerId} sweater={color.hex} size={48} bust hat={p.hasHat} className="h-[1.65em] w-auto" />
+                    <Animal seed={p.playerId} sweater={color.hex} size={48} bust hat={p.hasHat} photoUrl={p.photoUrl} className="h-[1.65em] w-auto" />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[1.05em] font-bold">{p.name}</span>
                   {p.hasHat && <HatIcon className="h-[0.95em] w-auto shrink-0" />}
@@ -221,7 +221,7 @@ function HatHighlight({ hat }: { hat: NonNullable<TvState["hat"]> }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-pine-deep/80">
       <div className="flex flex-col items-center gap-[0.3em] rounded-[0.7em] bg-cream px-[1.6em] py-[0.9em] text-pine-deep shadow-2xl" style={{ animation: "pop 0.6s ease-out" }}>
-        <Animal seed={hat.playerId} sweater={familyColor(hat.colorKey).hex} size={200} hat className="h-[5.5em] w-auto" />
+        <Animal seed={hat.playerId} sweater={familyColor(hat.colorKey).hex} size={200} hat photoUrl={hat.photoUrl} className="h-[5.5em] w-auto" />
         <p className="eyebrow !text-[0.6em] !text-pine/70">Neue Weihnachtsmütze</p>
         <p className="font-display text-[1.8em] font-extrabold leading-none">Sie wandert zu {hat.name}!</p>
       </div>

@@ -11,6 +11,7 @@ import { addFeed } from "./lib/feed";
 import { createFamilies, defaultFamilienrundeTable, ensureGame, listFamilies } from "./lib/game";
 import { updateHat } from "./lib/hat";
 import { familySummary, insertPlayer, isNameTaken, normalizeName } from "./lib/players";
+import { photoUrlOf, replacePhoto } from "./lib/photos";
 import { addPoints, type PointsEntry } from "./lib/points";
 
 /** Constant-time string comparison (length is not secret here). */
@@ -158,6 +159,7 @@ export const players = query({
           familyName: family?.name ?? "?",
           colorKey: family?.colorKey ?? "blau",
           cardToken: p.cardToken,
+          photoUrl: await photoUrlOf(ctx, p),
           open,
         });
       }
@@ -234,6 +236,7 @@ export const deletePlayer = mutation({
     const player = await loadPlayer(ctx, args.playerId);
     if (!player) return { ok: false as const, reason: "already_done" as const };
     await endOpenEncounterOf(ctx, player);
+    await replacePhoto(ctx, player, undefined); // privacy: the photo goes with the player
     await ctx.db.patch("players", player._id, { status: "deleted", openEncounterId: undefined });
     await updateHat(ctx);
     return { ok: true as const };

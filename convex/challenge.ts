@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getPlayerBySession, requirePlayer } from "./lib/auth";
 import { drawOffer, paeckliSummary, seenPaeckli } from "./lib/draw";
+import { photoUrlOf } from "./lib/photos";
 import { ensureGame, getGame, listFamilies } from "./lib/game";
 import {
   activeMembersOf,
@@ -38,11 +39,12 @@ export const list = query({
         name: family.name,
         colorKey: family.colorKey,
         round: round.round,
-        members: members.map((m) => ({
+        members: await Promise.all(members.map(async (m) => ({
           playerId: m._id,
           name: m.name,
+          photoUrl: await photoUrlOf(ctx, m),
           state: (isBusy(m) ? "busy" : eligibleByRound(played, round, m._id) ? "available" : "grey") as MemberState,
-        })),
+        }))),
       });
     }
 

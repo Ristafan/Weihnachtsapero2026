@@ -15,6 +15,7 @@ import { ActiveEncounter } from "./overlays/ActiveEncounter";
 import { IncomingRequest } from "./overlays/IncomingRequest";
 import { ResultToast } from "./overlays/ResultToast";
 import { WaitingForTarget } from "./overlays/WaitingForTarget";
+import { PhotoSheet } from "./PhotoSheet";
 
 export type Mine = NonNullable<FunctionReturnType<typeof api.encounters.mine>>;
 export type Me = NonNullable<FunctionReturnType<typeof api.players.me>>;
@@ -69,6 +70,7 @@ function ScanCard() {
 function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
   useClockSync();
   const [tab, setTab] = useState<Tab>("family");
+  const [photoOpen, setPhotoOpen] = useState(false);
   const mine = useQuery(api.encounters.mine, { sessionToken });
   const open = mine?.open ?? null;
 
@@ -81,16 +83,38 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
     overlay = <WaitingForTarget sessionToken={sessionToken} encounter={open} />;
 
   return (
-    <PlayerShell me={me} tab={tab} onTab={setTab}>
+    <PlayerShell me={me} tab={tab} onTab={setTab} onAvatar={() => setPhotoOpen(true)}>
       {tab === "family" ? <FamilyTab sessionToken={sessionToken} me={me} /> : <ChallengeTab sessionToken={sessionToken} me={me} />}
       {!overlay && mine?.lastEnded && <ResultToast ended={mine.lastEnded} />}
       {overlay}
+      {photoOpen && !overlay && (
+        <PhotoSheet
+          sessionToken={sessionToken}
+          playerId={me.playerId}
+          photoUrl={me.photoUrl}
+          sweater={me.family ? familyColor(me.family.colorKey).hex : "#2F6FDB"}
+          onClose={() => setPhotoOpen(false)}
+        />
+      )}
     </PlayerShell>
   );
 }
 
 /** Top bar + content + bottom tab bar. Presentational, so the dev preview can render it. */
-export function PlayerShell({ me, tab, onTab, children }: { me: Me; tab: Tab; onTab: (t: Tab) => void; children: ReactNode }) {
+export function PlayerShell({
+  me,
+  tab,
+  onTab,
+  onAvatar,
+  children,
+}: {
+  me: Me;
+  tab: Tab;
+  onTab: (t: Tab) => void;
+  /** Opens the photo sheet (FR-57). */
+  onAvatar?: () => void;
+  children: ReactNode;
+}) {
   const color = me.family ? familyColor(me.family.colorKey) : null;
   return (
     <div className="flex min-h-dvh flex-col">
@@ -99,13 +123,21 @@ export function PlayerShell({ me, tab, onTab, children }: { me: Me; tab: Tab; on
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
         <div className="mx-auto flex w-full max-w-md items-center gap-3 px-4 py-2">
-          <div className="flex h-11 w-11 shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light ring-2" style={{ ["--tw-ring-color" as string]: color?.hex }}>
-            <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={40} bust />
-          </div>
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="font-display truncate text-lg font-bold">{me.name}</p>
-            {me.family && <p className="truncate text-sm opacity-75">{familyLabel(me.family.name)}</p>}
-          </div>
+          <button
+            onClick={onAvatar}
+            aria-label={me.photoUrl ? "Dein Foto ändern" : "Foto hinzufügen"}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left active:bg-cream/5"
+          >
+            <span className="relative flex h-11 w-11 shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light ring-2" style={{ ["--tw-ring-color" as string]: color?.hex }}>
+              <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={40} bust photoUrl={me.photoUrl} />
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="font-display block truncate text-lg font-bold">{me.name}</span>
+              <span className="block truncate text-sm opacity-75">
+                {me.photoUrl ? (me.family ? familyLabel(me.family.name) : "") : "Tippen für dein Foto"}
+              </span>
+            </span>
+          </button>
           <div className="rounded-full bg-cream/10 px-3 py-1 text-right leading-tight">
             <p className="font-display tabular text-lg font-bold">{me.points}</p>
             <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">Punkte</p>

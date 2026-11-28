@@ -46,7 +46,7 @@ export function FamilyChat({ feed }: { feed: Me["feed"] }) {
             <div className="w-9 shrink-0">
               {!sameSender && (
                 <div className="flex h-9 w-9 items-end justify-center overflow-hidden rounded-full bg-pine-raised">
-                  <Animal seed={m.actor.playerId} sweater={color.hex} size={32} bust />
+                  <Animal seed={m.actor.playerId} sweater={color.hex} size={32} bust photoUrl={m.actor.photoUrl} />
                 </div>
               )}
             </div>

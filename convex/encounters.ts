@@ -10,6 +10,7 @@ import { getPlayerBySession, requireAdmin, requirePlayer } from "./lib/auth";
 import { availablePaeckli, isUsable, pickReplacement, seenPaeckli } from "./lib/draw";
 import { DEFAULT_TEMPLATES, addFeed, render } from "./lib/feed";
 import { ensureGame, getGame } from "./lib/game";
+import { photoUrlOf } from "./lib/photos";
 import { addPoints } from "./lib/points";
 import { checkChallenge, encountersOf } from "./lib/rules";
 
@@ -533,6 +534,7 @@ export const mine = query({
       return {
         playerId,
         name: other?.name ?? "?",
+        photoUrl: await photoUrlOf(ctx, other),
         familyName: family?.name ?? "",
         colorKey: family?.colorKey ?? "blau",
       };

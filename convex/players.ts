@@ -9,6 +9,7 @@ import { findCard } from "./lib/cards";
 import { addFeed } from "./lib/feed";
 import { updateHat } from "./lib/hat";
 import { ensureGame, getGame } from "./lib/game";
+import { photoUrlOf } from "./lib/photos";
 import { familySummary, insertPlayer, isNameTaken, normalizeName } from "./lib/players";
 
 /**
@@ -103,11 +104,11 @@ export const me = query({
       .slice(0, FAMILY_FEED_LINES)
       .reverse();
     const actorIds = [...new Set(events.flatMap((f) => (f.actorId ? [f.actorId] : [])))];
-    const actors = new Map<Id<"players">, { name: string; colorKey: string }>();
+    const actors = new Map<Id<"players">, { name: string; colorKey: string; photoUrl: string | null }>();
     for (const id of actorIds) {
       const actor = await ctx.db.get("players", id);
       const actorFamily = actor ? await ctx.db.get("families", actor.familyId) : null;
-      if (actor && actor.status !== "deleted") actors.set(id, { name: actor.name, colorKey: actorFamily?.colorKey ?? "blau" });
+      if (actor && actor.status !== "deleted") actors.set(id, { name: actor.name, colorKey: actorFamily?.colorKey ?? "blau", photoUrl: await photoUrlOf(ctx, actor) });
     }
 
     return {
@@ -116,18 +117,23 @@ export const me = query({
       status: player.status,
       points: player.points,
       phase: game?.phase ?? "LOBBY",
+      photoUrl: await photoUrlOf(ctx, player),
       // Own family only: its points may be shown, members' points never (FR-19).
       family: family ? { name: family.name, colorKey: family.colorKey, points: family.points } : null,
-      members: members
-        .filter((m) => m.status !== "deleted")
-        .map((m) => ({
-          playerId: m._id,
-          name: m.name,
-          gone: m.status === "gone",
-          isMe: m._id === player._id,
-          hasHat: m._id === game?.hatHolderId,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
+      members: (
+        await Promise.all(
+          members
+            .filter((m) => m.status !== "deleted")
+            .map(async (m) => ({
+              playerId: m._id,
+              name: m.name,
+              gone: m.status === "gone",
+              isMe: m._id === player._id,
+              hasHat: m._id === game?.hatHolderId,
+              photoUrl: await photoUrlOf(ctx, m),
+            })),
+        )
+      ).sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
       feed: events.map((f) => {
         const actor = f.actorId ? actors.get(f.actorId) : undefined;
         return {

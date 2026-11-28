@@ -4,24 +4,25 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { TvView, type TvState } from "../tv/TvScreen";
+import { SAMPLE_PHOTO } from "./samplePhoto";
 
 const id = (s: string) => s as never;
 const now = Date.now();
 const min = 60_000;
 
 const families = [
-  { familyId: id("f-blau"), name: "Die Elche", colorKey: "blau", memberIds: ["a", "b", "c", "d", "e", "f"].map((x) => id(`blau-${x}`)) },
-  { familyId: id("f-gelb"), name: "Familie Gelb", colorKey: "gelb", memberIds: ["a", "b", "c", "d", "e"].map((x) => id(`gelb-${x}`)) },
-  { familyId: id("f-pink"), name: "Die Rentiere", colorKey: "pink", memberIds: ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((x) => id(`pink-${x}`)) },
-  { familyId: id("f-orange"), name: "Familie Orange", colorKey: "orange", memberIds: ["a", "b", "c", "d"].map((x) => id(`orange-${x}`)) },
+  { familyId: id("f-blau"), name: "Die Elche", colorKey: "blau", members: ["a", "b", "c", "d", "e", "f"].map((x, i) => ({ playerId: id(`blau-${x}`), photoUrl: i === 1 ? SAMPLE_PHOTO : null })) },
+  { familyId: id("f-gelb"), name: "Familie Gelb", colorKey: "gelb", members: ["a", "b", "c", "d", "e"].map((x) => ({ playerId: id(`gelb-${x}`), photoUrl: null })) },
+  { familyId: id("f-pink"), name: "Die Rentiere", colorKey: "pink", members: ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((x, i) => ({ playerId: id(`pink-${x}`), photoUrl: i === 0 ? SAMPLE_PHOTO : null })) },
+  { familyId: id("f-orange"), name: "Familie Orange", colorKey: "orange", members: ["a", "b", "c", "d"].map((x) => ({ playerId: id(`orange-${x}`), photoUrl: null })) },
 ];
 
 const players = [
-  { playerId: id("pink-a"), name: "Corinne", colorKey: "pink" },
-  { playerId: id("blau-b"), name: "Hansruedi", colorKey: "blau" },
-  { playerId: id("gelb-c"), name: "Mirjam", colorKey: "gelb" },
-  { playerId: id("orange-a"), name: "Sämi", colorKey: "orange" },
-  { playerId: id("blau-d"), name: "Elsbeth", colorKey: "blau" },
+  { playerId: id("pink-a"), name: "Corinne", colorKey: "pink", photoUrl: SAMPLE_PHOTO },
+  { playerId: id("blau-b"), name: "Hansruedi", colorKey: "blau", photoUrl: SAMPLE_PHOTO },
+  { playerId: id("gelb-c"), name: "Mirjam", colorKey: "gelb", photoUrl: null },
+  { playerId: id("orange-a"), name: "Sämi", colorKey: "orange", photoUrl: null },
+  { playerId: id("blau-d"), name: "Elsbeth", colorKey: "blau", photoUrl: null },
 ];
 
 const feed = [
@@ -39,7 +40,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
   const top = rotate(players, shift);
   const base = {
     countdownEndsAt: screen === "countdown" ? now + 7 * min + 12_000 : null,
-    hat: { playerId: top[0].playerId, name: top[0].name, colorKey: top[0].colorKey, changedAt: null },
+    hat: { playerId: top[0].playerId, name: top[0].name, colorKey: top[0].colorKey, photoUrl: top[0].photoUrl, changedAt: null },
     familyRanking: fam.map((f, i) => ({ ...f, place: i === 2 ? 2 : i + 1 })),
     topPlayers: top.map((p, i) => ({ ...p, place: i + 1, hasHat: i === 0 })),
     feed,
@@ -54,7 +55,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
         familyId: f.familyId,
         name: f.name,
         colorKey: f.colorKey,
-        members: f.memberIds.slice(0, 2 + fi).map((m, i) => ({ playerId: m, name: ["Anna", "Beat", "Ruth", "Ueli", "Vreni", "Gabi"][i] })),
+        members: f.members.slice(0, 2 + fi).map((m, i) => ({ ...m, name: ["Anna", "Beat", "Ruth", "Ueli", "Vreni", "Gabi"][i] })),
       })),
     } as TvState;
   }
@@ -65,7 +66,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
       finale: {
         step,
         familiesLastToFirst: [...families].reverse().map((f, i) => ({ ...f, place: 4 - i, points: [4, 19, 31, 46][i] })),
-        winners: [{ playerId: players[0].playerId, name: "Corinne", points: 23, colorKey: "pink" }],
+        winners: [{ playerId: players[0].playerId, name: "Corinne", points: 23, colorKey: "pink", photoUrl: SAMPLE_PHOTO }],
       },
     } as TvState;
   }
