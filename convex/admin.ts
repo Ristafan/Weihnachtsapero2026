@@ -40,6 +40,25 @@ export const whoami = query({
   },
 });
 
+/** FR-47 dashboard: phase and counts. */
+export const dashboard = query({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const game = await ctx.db.query("game").first();
+    const active = await ctx.db.query("players").withIndex("by_status", (q) => q.eq("status", "active")).take(1000);
+    const gone = await ctx.db.query("players").withIndex("by_status", (q) => q.eq("status", "gone")).take(1000);
+    const pending = await ctx.db.query("encounters").withIndex("by_state", (q) => q.eq("state", "PENDING")).take(1000);
+    const activeEnc = await ctx.db.query("encounters").withIndex("by_state", (q) => q.eq("state", "ACTIVE")).take(1000);
+    const completed = await ctx.db.query("encounters").withIndex("by_state", (q) => q.eq("state", "COMPLETED")).take(5000);
+    return {
+      phase: game?.phase ?? "LOBBY",
+      players: { active: active.length, gone: gone.length },
+      encounters: { pending: pending.length, active: activeEnc.length, completed: completed.length },
+    };
+  },
+});
+
 export const families = query({
   args: { adminToken: v.string() },
   handler: async (ctx, args) => {

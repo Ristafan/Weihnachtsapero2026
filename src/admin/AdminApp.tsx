@@ -8,6 +8,8 @@ import { Button } from "../ui/Button";
 import { FamilyBlock } from "../ui/FamilyBlock";
 import { QrCode } from "../ui/QrCode";
 import { Screen, Title } from "../ui/Screen";
+import { GamePanel } from "./GamePanel";
+import { PaeckliPanel } from "./PaeckliPanel";
 import { useAdmin } from "./useAdmin";
 
 const inputClass =
@@ -34,6 +36,8 @@ export function AdminApp() {
           Abmelden
         </button>
       </div>
+      <GamePanel adminToken={admin.token} />
+      <PaeckliPanel adminToken={admin.token} />
       <Cards adminToken={admin.token} />
       <AddPlayer adminToken={admin.token} />
     </Screen>

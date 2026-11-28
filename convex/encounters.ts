@@ -7,9 +7,13 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { getPlayerBySession, requirePlayer } from "./lib/auth";
-import { isUsable } from "./lib/draw";
+import { availablePaeckli, isUsable, pickReplacement, seenPaeckli } from "./lib/draw";
+import { DEFAULT_TEMPLATES, addFeed, render } from "./lib/feed";
 import { ensureGame, getGame } from "./lib/game";
+import { addPoints } from "./lib/points";
 import { checkChallenge, encountersOf } from "./lib/rules";
+
+export const ANSWER_MAX_LENGTH = 60;
 
 type FinalState = "COMPLETED" | "ABORTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
 
@@ -160,6 +164,195 @@ export const acceptOnBehalf = mutation({
   },
 });
 
+/** Loads an ACTIVE encounter for either participant; FINISHED auto-aborts everything. */
+async function loadActive(ctx: MutationCtx, sessionToken: string, encounterId: Id<"encounters">) {
+  const loaded = await loadForCaller(ctx, sessionToken, encounterId, "either");
+  if ("error" in loaded) return loaded;
+  if (loaded.encounter.state !== "ACTIVE") return { error: fail("already_done") };
+  const game = await ensureGame(ctx);
+  if (game.phase === "FINISHED") return { error: fail("game_finished") };
+  return loaded;
+}
+
+/** Names for feed templates. */
+async function feedNames(ctx: MutationCtx, e: Doc<"encounters">) {
+  const [a, b, familyA, familyB] = await Promise.all([
+    ctx.db.get("players", e.challengerId),
+    ctx.db.get("players", e.targetId),
+    ctx.db.get("families", e.challengerFamilyId),
+    ctx.db.get("families", e.targetFamilyId),
+  ]);
+  return { a: a?.name ?? "?", b: b?.name ?? "?", familyA: familyA?.name ?? "?", familyB: familyB?.name ?? "?" };
+}
+
+/** Send back (once): swap in another Päckli of the same color and value (§6.5). */
+export const sendBack = mutation({
+  args: { sessionToken: v.string(), encounterId: v.id("encounters") },
+  handler: async (ctx, args) => {
+    const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
+    if ("error" in loaded) return loaded.error;
+    const { encounter } = loaded;
+    if (encounter.sentBack) return fail("already_sent_back");
+
+    const seen = seenPaeckli([
+      ...(await encountersOf(ctx, encounter.challengerId)),
+      ...(await encountersOf(ctx, encounter.targetId)),
+    ]);
+    const replacement = pickReplacement(await availablePaeckli(ctx, encounter.color), encounter, seen);
+    if (!replacement) return fail("no_replacement");
+
+    await ctx.db.patch("encounters", encounter._id, {
+      paeckliId: replacement._id,
+      value: replacement.value,
+      sentBack: true,
+      abortVotes: [],
+    });
+    // Usage counts unwrapped Päckli: move the count from the old to the new one.
+    const old = await ctx.db.get("paeckli", encounter.paeckliId);
+    if (old) await ctx.db.patch("paeckli", old._id, { useCount: Math.max(0, old.useCount - 1) });
+    await ctx.db.patch("paeckli", replacement._id, { useCount: replacement.useCount + 1 });
+    return OK;
+  },
+});
+
+/** Green: Geschafft / Nicht geschafft. The first tap wins (§5.6). */
+export const greenResult = mutation({
+  args: {
+    sessionToken: v.string(),
+    encounterId: v.id("encounters"),
+    success: v.boolean(),
+    answer: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
+    if ("error" in loaded) return loaded.error;
+    const { encounter } = loaded;
+    if (encounter.color !== "green") return fail("wrong_color");
+    const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
+    if (!paeckli) return fail("not_found");
+
+    const answer = args.answer?.trim().slice(0, ANSWER_MAX_LENGTH) || undefined;
+    if (args.success && paeckli.requiresAnswer && !answer) return fail("answer_required");
+
+    await ctx.db.patch("encounters", encounter._id, {
+      result: args.success ? "success" : "fail",
+      answer: args.success ? answer : undefined,
+    });
+    await finish(ctx, encounter, "COMPLETED");
+
+    const names = await feedNames(ctx, encounter);
+    const vars = { ...names, value: encounter.value, title: paeckli.title, answer: answer ?? "" };
+    if (args.success) {
+      const v = encounter.value;
+      await addPoints(
+        ctx,
+        [
+          { playerId: encounter.challengerId, delta: v },
+          { playerId: encounter.targetId, delta: v },
+          { familyId: encounter.challengerFamilyId, delta: v },
+          { familyId: encounter.targetFamilyId, delta: v },
+        ],
+        "encounter",
+        encounter._id,
+      );
+    }
+    await addFeed(ctx, {
+      type: args.success ? "green_success" : "green_fail",
+      text: render(
+        args.success ? (paeckli.feedSuccess ?? DEFAULT_TEMPLATES.feedSuccess) : (paeckli.feedFail ?? DEFAULT_TEMPLATES.feedFail),
+        vars,
+      ),
+      familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
+      playerIds: [encounter.challengerId, encounter.targetId],
+    });
+    return OK;
+  },
+});
+
+/** Red: the caller is the loser, the other player wins the stake (§5.6, §5.8). */
+export const iLost = mutation({
+  args: { sessionToken: v.string(), encounterId: v.id("encounters") },
+  handler: async (ctx, args) => {
+    const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
+    if ("error" in loaded) return loaded.error;
+    const { encounter, me } = loaded;
+    if (encounter.color !== "red") return fail("wrong_color");
+    const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
+
+    const loserIsChallenger = encounter.challengerId === me._id;
+    const winnerId = loserIsChallenger ? encounter.targetId : encounter.challengerId;
+    const winnerFamilyId = loserIsChallenger ? encounter.targetFamilyId : encounter.challengerFamilyId;
+    const loserFamilyId = loserIsChallenger ? encounter.challengerFamilyId : encounter.targetFamilyId;
+
+    await ctx.db.patch("encounters", encounter._id, { result: "win", winnerId, loserId: me._id });
+    await finish(ctx, encounter, "COMPLETED");
+
+    const s = encounter.value;
+    await addPoints(
+      ctx,
+      [
+        { playerId: winnerId, delta: s },
+        { familyId: winnerFamilyId, delta: s },
+        { familyId: loserFamilyId, delta: -s },
+      ],
+      "encounter",
+      encounter._id,
+    );
+
+    const winner = await ctx.db.get("players", winnerId);
+    const winnerFamily = await ctx.db.get("families", winnerFamilyId);
+    const loserFamily = await ctx.db.get("families", loserFamilyId);
+    const names = await feedNames(ctx, encounter);
+    await addFeed(ctx, {
+      type: "red_win",
+      text: render(paeckli?.feedWin ?? DEFAULT_TEMPLATES.feedWin, {
+        ...names,
+        value: s,
+        title: paeckli?.title ?? "",
+        winner: winner?.name ?? "?",
+        loser: me.name,
+        winnerFamily: winnerFamily?.name ?? "?",
+        loserFamily: loserFamily?.name ?? "?",
+      }),
+      familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
+      playerIds: [encounter.challengerId, encounter.targetId],
+    });
+    return OK;
+  },
+});
+
+/** Green: abort at once. Red: both players must vote (§5.6). Aborted encounters don't count. */
+export const abort = mutation({
+  args: { sessionToken: v.string(), encounterId: v.id("encounters") },
+  handler: async (ctx, args) => {
+    const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
+    if ("error" in loaded) return loaded.error;
+    const { encounter, me } = loaded;
+    if (encounter.color === "green") {
+      await finish(ctx, encounter, "ABORTED");
+      return { ok: true as const, aborted: true };
+    }
+    const votes = encounter.abortVotes.includes(me._id) ? encounter.abortVotes : [...encounter.abortVotes, me._id];
+    const both = votes.includes(encounter.challengerId) && votes.includes(encounter.targetId);
+    await ctx.db.patch("encounters", encounter._id, { abortVotes: votes });
+    if (both) await finish(ctx, { ...encounter, abortVotes: votes }, "ABORTED");
+    return { ok: true as const, aborted: both };
+  },
+});
+
+/** Red: withdraw an abort vote ("Doch weiterspielen"). */
+export const withdrawAbort = mutation({
+  args: { sessionToken: v.string(), encounterId: v.id("encounters") },
+  handler: async (ctx, args) => {
+    const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
+    if ("error" in loaded) return loaded.error;
+    const { encounter, me } = loaded;
+    if (!encounter.abortVotes.includes(me._id)) return fail("already_done");
+    await ctx.db.patch("encounters", encounter._id, { abortVotes: encounter.abortVotes.filter((id) => id !== me._id) });
+    return OK;
+  },
+});
+
 /** Scheduled 120 s after the request. A no-op unless still PENDING. */
 export const expire = internalMutation({
   args: { encounterId: v.id("encounters") },
@@ -241,6 +434,10 @@ export const mine = query({
         state: latest.state,
         endedAt: latest.endedAt!,
         role,
+        color: latest.color,
+        value: latest.value,
+        result: latest.result ?? null,
+        iWon: latest.winnerId === me._id,
         otherName: (await describeOther(role === "challenger" ? latest.targetId : latest.challengerId)).name,
       };
     }

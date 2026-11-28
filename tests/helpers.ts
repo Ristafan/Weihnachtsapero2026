@@ -101,5 +101,39 @@ export async function setup(cardCount = 35) {
       });
     });
 
-  return { t, adminToken, cardTokens, register, players, families, addTo, setPhase, seedPaeckli, setFamily, completed };
+  type Who = { id: Id<"players">; token: string };
+
+  /** createOffer + request with a Päckli of `color` from the offer. */
+  const requestFrom = async (from: Who, to: Who, color: "green" | "red" = "green") => {
+    const offer = await t.mutation(api.challenge.createOffer, { sessionToken: from.token, targetId: to.id });
+    if (!offer.ok) throw new Error(`offer failed: ${offer.reason}`);
+    const pick = offer.paeckli.find((p) => p.color === color);
+    if (!pick) throw new Error(`no ${color} in offer`);
+    const req = await t.mutation(api.encounters.request, {
+      sessionToken: from.token,
+      offerId: offer.offerId,
+      paeckliId: pick.paeckliId,
+    });
+    if (!req.ok) throw new Error(`request failed: ${req.reason}`);
+    return req.encounterId;
+  };
+
+  /** requestFrom + accept by the target → ACTIVE. */
+  const play = async (from: Who, to: Who, color: "green" | "red" = "green") => {
+    const encounterId = await requestFrom(from, to, color);
+    const accepted = await t.mutation(api.encounters.accept, { sessionToken: to.token, encounterId });
+    if (!accepted.ok) throw new Error(`accept failed: ${accepted.reason}`);
+    return encounterId;
+  };
+
+  const encounter = (id: Id<"encounters">) => t.run(async (ctx) => (await ctx.db.get("encounters", id))!);
+  const player = (id: Id<"players">) => t.run(async (ctx) => (await ctx.db.get("players", id))!);
+  const family = (id: Id<"families">) => t.run(async (ctx) => (await ctx.db.get("families", id))!);
+  const game = () => t.run(async (ctx) => (await ctx.db.query("game").first())!);
+  const feed = () => t.run((ctx) => ctx.db.query("feed").collect());
+
+  return {
+    t, adminToken, cardTokens, register, players, families, addTo, setPhase, seedPaeckli, setFamily, completed,
+    requestFrom, play, encounter, player, family, game, feed,
+  };
 }

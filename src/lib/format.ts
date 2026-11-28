@@ -55,6 +55,11 @@ const REASONS: Record<string, string> = {
   game_finished: "Das Spiel ist vorbei.",
   not_yours: "Das ist nicht deine Herausforderung.",
   not_found: "Diese Herausforderung gibt es nicht mehr.",
+  already_sent_back: "Ihr habt schon ein anderes Päckli genommen.",
+  no_replacement: "Es gibt kein anderes passendes Päckli.",
+  answer_required: "Tragt zuerst eure Antwort ein.",
+  wrong_color: "Das passt nicht zu diesem Päckli.",
+  wrong_phase: "Das geht in dieser Phase nicht.",
 };
 
 export type PaeckliColor = "green" | "red";

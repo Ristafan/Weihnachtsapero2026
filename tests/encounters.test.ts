@@ -22,22 +22,6 @@ async function running() {
   return { ...s, a1, b1, b2, b3, c1 };
 }
 
-type Who = { id: Id<"players">; token: string };
-
-async function offerAndRequest(s: Awaited<ReturnType<typeof running>>, from: Who, to: Who, color: "green" | "red" = "green") {
-  const offer = await s.t.mutation(api.challenge.createOffer, { sessionToken: from.token, targetId: to.id });
-  if (!offer.ok) throw new Error(`offer failed: ${offer.reason}`);
-  const pick = offer.paeckli.find((p) => p.color === color);
-  if (!pick) throw new Error(`no ${color} in offer`);
-  const req = await s.t.mutation(api.encounters.request, {
-    sessionToken: from.token,
-    offerId: offer.offerId,
-    paeckliId: pick.paeckliId,
-  });
-  if (!req.ok) throw new Error(`request failed: ${req.reason}`);
-  return req.encounterId;
-}
-
 const colors = (offer: { ok: boolean; paeckli?: { color: string }[] }) =>
   (offer.paeckli ?? []).map((p) => p.color).sort();
 
@@ -194,7 +178,7 @@ describe("round rule (FR-31/32, acceptance 6)", () => {
 describe("request lifecycle (FR-28/29/30, acceptance 7, 9)", () => {
   test("acceptance 7: a busy player can't be challenged and shows as busy", async () => {
     const s = await running();
-    await offerAndRequest(s, s.a1, s.b1);
+    await s.requestFrom(s.a1, s.b1);
     expect(await s.t.mutation(api.challenge.createOffer, { sessionToken: s.c1.token, targetId: s.b1.id })).toEqual({
       ok: false,
       reason: "target_busy",
@@ -213,7 +197,7 @@ describe("request lifecycle (FR-28/29/30, acceptance 7, 9)", () => {
     vi.useFakeTimers();
     const s = await running();
 
-    const e1 = await offerAndRequest(s, s.a1, s.b1);
+    const e1 = await s.requestFrom(s.a1, s.b1);
     const pending = await s.t.query(api.encounters.mine, { sessionToken: s.b1.token });
     expect(pending!.open).toMatchObject({ state: "PENDING", role: "target", other: { name: "A1" } });
 
@@ -231,9 +215,9 @@ describe("request lifecycle (FR-28/29/30, acceptance 7, 9)", () => {
       reason: "already_done",
     });
 
-    const e2 = await offerAndRequest(s, s.a1, s.b1);
+    const e2 = await s.requestFrom(s.a1, s.b1);
     expect(await s.t.mutation(api.encounters.decline, { sessionToken: s.b1.token, encounterId: e2 })).toEqual({ ok: true });
-    const e3 = await offerAndRequest(s, s.a1, s.b1);
+    const e3 = await s.requestFrom(s.a1, s.b1);
     expect(await s.t.mutation(api.encounters.cancel, { sessionToken: s.a1.token, encounterId: e3 })).toEqual({ ok: true });
 
     // None of them counts: B1 is still in round 1 and available.
@@ -245,7 +229,7 @@ describe("request lifecycle (FR-28/29/30, acceptance 7, 9)", () => {
 
   test("accept → ACTIVE on both phones with the unwrapped Päckli; double tap is ignored", async () => {
     const s = await running();
-    const e = await offerAndRequest(s, s.a1, s.b1);
+    const e = await s.requestFrom(s.a1, s.b1);
     expect(await s.t.mutation(api.encounters.accept, { sessionToken: s.b1.token, encounterId: e })).toEqual({ ok: true });
     expect(await s.t.mutation(api.encounters.accept, { sessionToken: s.b1.token, encounterId: e })).toEqual({
       ok: false,
@@ -265,21 +249,21 @@ describe("request lifecycle (FR-28/29/30, acceptance 7, 9)", () => {
 
   test("pending requests never reveal the Päckli content", async () => {
     const s = await running();
-    await offerAndRequest(s, s.a1, s.b1);
+    await s.requestFrom(s.a1, s.b1);
     const mine = await s.t.query(api.encounters.mine, { sessionToken: s.b1.token });
     expect(JSON.stringify(mine)).not.toMatch(/instructions|title|Anleitung/);
   });
 
   test("acceptance 9: dead-phone accept on the challenger's phone", async () => {
     const s = await running();
-    const e = await offerAndRequest(s, s.a1, s.b1);
+    const e = await s.requestFrom(s.a1, s.b1);
     expect(await s.t.mutation(api.encounters.acceptOnBehalf, { sessionToken: s.a1.token, encounterId: e })).toEqual({ ok: true });
     expect((await s.t.query(api.encounters.mine, { sessionToken: s.b1.token }))!.open?.state).toBe("ACTIVE");
   });
 
   test("roles are enforced: only the target accepts/declines, only the challenger cancels", async () => {
     const s = await running();
-    const e = await offerAndRequest(s, s.a1, s.b1);
+    const e = await s.requestFrom(s.a1, s.b1);
     expect(await s.t.mutation(api.encounters.accept, { sessionToken: s.a1.token, encounterId: e })).toEqual({ ok: false, reason: "not_yours" });
     expect(await s.t.mutation(api.encounters.decline, { sessionToken: s.c1.token, encounterId: e })).toEqual({ ok: false, reason: "not_yours" });
     expect(await s.t.mutation(api.encounters.cancel, { sessionToken: s.b1.token, encounterId: e })).toEqual({ ok: false, reason: "not_yours" });
@@ -316,12 +300,12 @@ describe("request lifecycle (FR-28/29/30, acceptance 7, 9)", () => {
 
   test("accepting a pending request is still possible during COUNTDOWN, not after FINISHED", async () => {
     const s = await running();
-    const e1 = await offerAndRequest(s, s.a1, s.b1);
+    const e1 = await s.requestFrom(s.a1, s.b1);
     await s.setPhase("COUNTDOWN");
     expect(await s.t.mutation(api.encounters.accept, { sessionToken: s.b1.token, encounterId: e1 })).toEqual({ ok: true });
 
     await s.setPhase("RUNNING");
-    const e2 = await offerAndRequest(s, s.c1, s.b2);
+    const e2 = await s.requestFrom(s.c1, s.b2);
     await s.setPhase("FINISHED");
     expect(await s.t.mutation(api.encounters.accept, { sessionToken: s.b2.token, encounterId: e2 })).toEqual({
       ok: false,

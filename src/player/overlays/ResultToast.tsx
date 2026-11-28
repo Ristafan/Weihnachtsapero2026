@@ -16,8 +16,15 @@ function message(ended: NonNullable<Mine["lastEnded"]>): string | null {
       return ended.role === "challenger"
         ? `${name} hat nicht rechtzeitig geantwortet.`
         : `Die Anfrage von ${name} ist abgelaufen.`;
+    case "ABORTED":
+      return "Abgebrochen. Es zählt nicht.";
+    case "COMPLETED":
+      if (ended.color === "red") {
+        return ended.iWon ? `Duell gewonnen! +${ended.value} für dich.` : "Duell verloren. Deine Punkte bleiben.";
+      }
+      return ended.result === "success" ? `Geschafft! +${ended.value} für euch beide.` : "Nicht geschafft. Nächstes Mal!";
     default:
-      return null; // COMPLETED / ABORTED toasts arrive with day 3
+      return null;
   }
 }
 

@@ -54,7 +54,7 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
 
   // Overlay priority (§10.3): active > incoming > waiting > toast.
   let overlay = null;
-  if (open?.state === "ACTIVE") overlay = <ActiveEncounter encounter={open} />;
+  if (open?.state === "ACTIVE") overlay = <ActiveEncounter sessionToken={sessionToken} encounter={open} />;
   else if (open?.state === "PENDING" && open.role === "target")
     overlay = <IncomingRequest sessionToken={sessionToken} encounter={open} />;
   else if (open?.state === "PENDING" && open.role === "challenger")

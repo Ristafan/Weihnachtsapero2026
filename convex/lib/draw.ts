@@ -67,6 +67,29 @@ export async function drawOffer(
   return chosen;
 }
 
+/**
+ * §6.5 send back: same color and value, not the current one; prefer Päckli
+ * not in the offer and not seen by either player. Fallback: same color,
+ * nearest value. Null if nothing else of that color is available.
+ */
+export function pickReplacement(
+  pool: Doc<"paeckli">[],
+  encounter: Doc<"encounters">,
+  seen: Set<Id<"paeckli">>,
+  rng: () => number = Math.random,
+): Doc<"paeckli"> | null {
+  const others = pool.filter((p) => p._id !== encounter.paeckliId && p.color === encounter.color);
+  if (others.length === 0) return null;
+  const offered = new Set(encounter.offeredPaeckliIds);
+  const fresh = (p: Doc<"paeckli">) => !offered.has(p._id) && !seen.has(p._id);
+  const distance = (p: Doc<"paeckli">) => Math.abs(p.value - encounter.value);
+  const nearest = Math.min(...others.map(distance));
+  const sameValue = others.filter((p) => distance(p) === nearest);
+  const preferred = sameValue.filter(fresh);
+  const choices = preferred.length > 0 ? preferred : sameValue;
+  return choices[Math.min(Math.floor(rng() * choices.length), choices.length - 1)];
+}
+
 /** What the offer sheet may show: never title or instructions (FR-25). */
 export function paeckliSummary(p: Doc<"paeckli">) {
   return {
