@@ -10,14 +10,24 @@
 
 import type * as admin from "../admin.js";
 import type * as cards from "../cards.js";
+import type * as challenge from "../challenge.js";
+import type * as encounters from "../encounters.js";
+import type * as game from "../game.js";
 import type * as lib_assign from "../lib/assign.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
 import type * as lib_colors from "../lib/colors.js";
+import type * as lib_draw from "../lib/draw.js";
+import type * as lib_feed from "../lib/feed.js";
 import type * as lib_game from "../lib/game.js";
+import type * as lib_hat from "../lib/hat.js";
 import type * as lib_players from "../lib/players.js";
+import type * as lib_points from "../lib/points.js";
+import type * as lib_rules from "../lib/rules.js";
 import type * as lib_tokens from "../lib/tokens.js";
+import type * as paeckli from "../paeckli.js";
 import type * as players from "../players.js";
+import type * as time from "../time.js";
 
 import type {
   ApiFromModules,
@@ -28,14 +38,24 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   cards: typeof cards;
+  challenge: typeof challenge;
+  encounters: typeof encounters;
+  game: typeof game;
   "lib/assign": typeof lib_assign;
   "lib/auth": typeof lib_auth;
   "lib/cards": typeof lib_cards;
   "lib/colors": typeof lib_colors;
+  "lib/draw": typeof lib_draw;
+  "lib/feed": typeof lib_feed;
   "lib/game": typeof lib_game;
+  "lib/hat": typeof lib_hat;
   "lib/players": typeof lib_players;
+  "lib/points": typeof lib_points;
+  "lib/rules": typeof lib_rules;
   "lib/tokens": typeof lib_tokens;
+  paeckli: typeof paeckli;
   players: typeof players;
+  time: typeof time;
 }>;
 
 /**

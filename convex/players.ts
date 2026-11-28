@@ -59,14 +59,22 @@ export const me = query({
     const player = await getPlayerBySession(ctx, args.sessionToken);
     if (!player) return null;
     const family = await ctx.db.get("families", player.familyId);
+    const members = await ctx.db
+      .query("players")
+      .withIndex("by_family_status", (q) => q.eq("familyId", player.familyId))
+      .take(500);
     return {
+      playerId: player._id,
       name: player.name,
       status: player.status,
       points: player.points,
       phase: await currentPhase(ctx),
-      family: family
-        ? { name: family.name, colorKey: family.colorKey, points: family.points }
-        : null,
+      // Own family only: its points may be shown, members' points never (FR-19).
+      family: family ? { name: family.name, colorKey: family.colorKey, points: family.points } : null,
+      members: members
+        .filter((m) => m.status !== "deleted")
+        .map((m) => ({ playerId: m._id, name: m.name, gone: m.status === "gone", isMe: m._id === player._id }))
+        .sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
     };
   },
 });

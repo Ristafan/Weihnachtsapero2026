@@ -1,0 +1,120 @@
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionArgs } from "convex/server";
+import { useState, type ChangeEvent } from "react";
+import { api } from "../../convex/_generated/api";
+import sample from "../../scripts/paeckli.sample.json";
+import { valueText } from "../lib/format";
+
+type Input = FunctionArgs<typeof api.paeckli.importJson>["paeckli"][number];
+
+const FIELDS = [
+  "id", "color", "topic", "value", "title", "instructions", "location", "requiresAnswer",
+  "answerPrompt", "feedSuccess", "feedFail", "feedWin", "maxUses", "enabled",
+] as const;
+
+/** Keeps only the fields of spec §6, so extra notes in the file don't break the import. */
+function toInput(raw: unknown): Input[] {
+  if (!Array.isArray(raw)) throw new Error("Die Datei muss eine JSON-Liste [ … ] sein.");
+  return raw.map((item, i) => {
+    if (typeof item !== "object" || item === null) throw new Error(`Eintrag ${i + 1} ist kein Objekt.`);
+    const picked: Record<string, unknown> = {};
+    for (const key of FIELDS) if (key in item) picked[key] = (item as Record<string, unknown>)[key];
+    return picked as Input;
+  });
+}
+
+/** FR-53: import from JSON, list, enable/disable, usage counts. */
+export function PaeckliPanel({ adminToken }: { adminToken: string }) {
+  const list = useQuery(api.paeckli.list, { adminToken });
+  const importJson = useMutation(api.paeckli.importJson);
+  const setEnabled = useMutation(api.paeckli.setEnabled);
+  const [message, setMessage] = useState<string[] | null>(null);
+  const [pending, setPending] = useState(false);
+  const [showList, setShowList] = useState(false);
+
+  async function upload(raw: unknown) {
+    setPending(true);
+    setMessage(null);
+    try {
+      const result = await importJson({ adminToken, paeckli: toInput(raw) });
+      setMessage(result.ok ? [`${result.inserted} neu, ${result.updated} aktualisiert.`] : result.problems);
+    } catch (e) {
+      setMessage(["Die Datei passt nicht zum Päckli-Format.", e instanceof Error ? e.message : String(e)]);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      await upload(JSON.parse(await file.text()));
+    } catch {
+      setMessage(["Die Datei ist kein gültiges JSON."]);
+    }
+  }
+
+  const green = list?.filter((p) => p.color === "green").length ?? 0;
+  const red = list?.filter((p) => p.color === "red").length ?? 0;
+  const enabled = list?.filter((p) => p.enabled).length ?? 0;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-pine-light p-5">
+      <h2 className="text-2xl font-bold">Päckli</h2>
+      <p>
+        {green} grün, {red} rot, davon {enabled} aktiv.
+      </p>
+      <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl bg-gold px-5 text-xl font-bold text-pine">
+        {pending ? "Einen Moment …" : "JSON-Datei importieren"}
+        <input type="file" accept="application/json,.json" className="sr-only" disabled={pending} onChange={onFile} />
+      </label>
+      <button
+        disabled={pending}
+        onClick={() => upload(sample)}
+        className="min-h-12 rounded-2xl border-2 border-cream/40 px-4 text-lg font-bold"
+      >
+        Beispiel-Päckli laden (zum Testen)
+      </button>
+      {message && (
+        <ul role="status" className="rounded-2xl bg-cream px-4 py-3 text-base text-pine">
+          {message.map((m, i) => (
+            <li key={i}>{m}</li>
+          ))}
+        </ul>
+      )}
+
+      {list && list.length > 0 && (
+        <button className="min-h-12 self-start underline" onClick={() => setShowList((s) => !s)}>
+          {showList ? "Liste zuklappen" : "Liste zeigen"}
+        </button>
+      )}
+      {showList && list && (
+        <ul className="flex flex-col gap-2">
+          {list.map((p) => (
+            <li key={p.paeckliId} className={`flex items-center gap-3 rounded-xl bg-pine p-3 ${p.enabled ? "" : "opacity-50"}`}>
+              <span
+                className="h-5 w-5 shrink-0 rounded"
+                style={{ backgroundColor: p.color === "red" ? "var(--color-paeckli-red)" : "var(--color-paeckli-green)" }}
+                aria-label={p.color === "red" ? "rot" : "grün"}
+              />
+              <span className="flex-1 text-base">
+                <strong>{p.title}</strong> · {p.topic} · {valueText(p.color, p.value)}
+                {p.location && ` · ${p.location}`}
+                <br />
+                {p.useCount}× gespielt{p.maxUses !== null && ` von max. ${p.maxUses}`}
+              </span>
+              <button
+                onClick={() => setEnabled({ adminToken, paeckliId: p.paeckliId, enabled: !p.enabled })}
+                className="min-h-12 rounded-xl border-2 border-cream/40 px-3 text-base font-bold"
+              >
+                {p.enabled ? "Deaktivieren" : "Aktivieren"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

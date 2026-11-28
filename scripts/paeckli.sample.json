@@ -1,0 +1,215 @@
+[
+  {
+    "id": "worst-xmas-song",
+    "color": "green",
+    "topic": "Debatte",
+    "value": 3,
+    "title": "Der schlimmste Weihnachtssong",
+    "instructions": "Einigt euch auf den schlimmsten Weihnachtssong aller Zeiten.",
+    "location": null,
+    "requiresAnswer": true,
+    "answerPrompt": "Welcher Song?",
+    "feedSuccess": "{a} ({familyA}) und {b} ({familyB}) sind sich einig: «{answer}» ist der schlimmste Weihnachtssong aller Zeiten. +{value} für beide.",
+    "feedFail": null,
+    "feedWin": null,
+    "maxUses": null,
+    "enabled": true
+  },
+  {
+    "id": "best-guetzli",
+    "color": "green",
+    "topic": "Debatte",
+    "value": 1,
+    "title": "Das beste Guetzli",
+    "instructions": "Einigt euch auf das beste Weihnachtsguetzli. Ihr müsst beide wirklich dahinterstehen.",
+    "requiresAnswer": true,
+    "answerPrompt": "Welches Guetzli?",
+    "feedSuccess": "{a} und {b} haben entschieden: «{answer}» ist das beste Guetzli. +{value} für beide."
+  },
+  {
+    "id": "first-xmas-memory",
+    "color": "green",
+    "topic": "Erinnerung",
+    "value": 1,
+    "title": "Die früheste Erinnerung",
+    "instructions": "Erzählt euch gegenseitig eure früheste Weihnachtserinnerung. Geschafft, wenn jede Person die Erinnerung der anderen in einem Satz nacherzählen kann."
+  },
+  {
+    "id": "worst-gift",
+    "color": "green",
+    "topic": "Erinnerung",
+    "value": 1,
+    "title": "Das schlechteste Geschenk",
+    "instructions": "Erzählt euch das schlechteste Geschenk, das ihr je bekommen habt. Wer hat das schlimmere? Einigt euch."
+  },
+  {
+    "id": "coldest-winter",
+    "color": "green",
+    "topic": "Erinnerung",
+    "value": 2,
+    "title": "Der kälteste Winter",
+    "instructions": "Findet heraus, wer von euch den kältesten Winter erlebt hat: wann, wo und wie kalt."
+  },
+  {
+    "id": "three-things",
+    "color": "green",
+    "topic": "Kennenlernen",
+    "value": 2,
+    "title": "Drei Gemeinsamkeiten",
+    "instructions": "Findet drei Dinge, die ihr beide gemeinsam habt. Nichts Offensichtliches: «Wir sind beide hier» zählt nicht."
+  },
+  {
+    "id": "generation-word",
+    "color": "green",
+    "topic": "Kennenlernen",
+    "value": 1,
+    "title": "Ein Wort aus deiner Zeit",
+    "instructions": "Bringt euch gegenseitig ein Wort bei, das die andere Person sicher nicht kennt. Benutzt es danach beide in einem Satz."
+  },
+  {
+    "id": "new-year-resolution",
+    "color": "green",
+    "topic": "Kennenlernen",
+    "value": 1,
+    "title": "Der gemeinsame Vorsatz",
+    "instructions": "Findet einen Neujahrsvorsatz, den ihr beide ernsthaft fassen könntet.",
+    "requiresAnswer": true,
+    "answerPrompt": "Welcher Vorsatz?",
+    "feedSuccess": "{a} und {b} nehmen sich fürs neue Jahr vor: «{answer}». +{value} für beide."
+  },
+  {
+    "id": "scent-set",
+    "color": "green",
+    "topic": "Duft",
+    "value": 2,
+    "title": "Nasen-Test",
+    "instructions": "Holt das Duft-Set. Eine Person schliesst die Augen und riecht drei Düfte, die andere wählt sie aus. Dann tauscht ihr. Geschafft, wenn ihr zusammen mindestens vier von sechs richtig habt.",
+    "location": "Duft-Set"
+  },
+  {
+    "id": "piano-carol",
+    "color": "green",
+    "topic": "Musik",
+    "value": 3,
+    "title": "Konzert am Klavier",
+    "instructions": "Spielt oder summt zusammen ein Weihnachtslied am Klavier, bis jemand im Raum es erkennt.",
+    "location": "Klavier"
+  },
+  {
+    "id": "reindeer-balance",
+    "color": "green",
+    "topic": "Geschick",
+    "value": 2,
+    "title": "Rentier-Balance",
+    "instructions": "Steht beide 20 Sekunden lang auf einem Bein und singt dabei «Rudolph, the Red-Nosed Reindeer». Niemand darf absetzen."
+  },
+  {
+    "id": "garage-bauble",
+    "color": "green",
+    "topic": "Geschick",
+    "value": 3,
+    "title": "Die verlorene Kugel",
+    "instructions": "In der Garage steht eine Kiste mit Christbaumkugeln. Bringt zusammen eine Kugel heil zum Spielleiter zurück.",
+    "location": "Garage",
+    "maxUses": 3
+  },
+  {
+    "id": "paper-star",
+    "color": "green",
+    "topic": "Kreativ",
+    "value": 2,
+    "title": "Stern in drei Minuten",
+    "instructions": "Faltet oder zeichnet zusammen innert drei Minuten einen Stern. Eine dritte Person entscheidet, ob er zählt."
+  },
+  {
+    "id": "xmas-photo",
+    "color": "green",
+    "topic": "Kreativ",
+    "value": 1,
+    "title": "Weihnachtsfoto",
+    "instructions": "Macht ein Foto zusammen, auf dem ihr beide etwas Weihnachtliches tragt oder haltet."
+  },
+  {
+    "id": "cantons",
+    "color": "green",
+    "topic": "Quiz",
+    "value": 2,
+    "title": "Alle Kantone",
+    "instructions": "Nennt abwechselnd Schweizer Kantone. Geschafft, wenn ihr zusammen 18 schafft, ohne einen doppelt zu nennen."
+  },
+  {
+    "id": "film-pantomime",
+    "color": "green",
+    "topic": "Quiz",
+    "value": 2,
+    "title": "Weihnachtsfilm-Pantomime",
+    "instructions": "Eine Person stellt einen Weihnachtsfilm ohne Worte dar, die andere errät ihn. Dann tauscht ihr. Geschafft, wenn ihr beide richtig ratet."
+  },
+  {
+    "id": "rock-paper-scissors",
+    "color": "red",
+    "topic": "Glück",
+    "value": 1,
+    "title": "Schere, Stein, Papier",
+    "instructions": "Schere, Stein, Papier. Wer zuerst drei Runden gewinnt, gewinnt das Duell."
+  },
+  {
+    "id": "staring",
+    "color": "red",
+    "topic": "Nerven",
+    "value": 1,
+    "title": "Anstarren",
+    "instructions": "Schaut euch in die Augen. Wer zuerst blinzelt, wegschaut oder lacht, verliert."
+  },
+  {
+    "id": "thumb-war",
+    "color": "red",
+    "topic": "Kraft",
+    "value": 1,
+    "title": "Daumencatchen",
+    "instructions": "Daumencatchen. Wer zuerst zwei Runden gewinnt, gewinnt das Duell."
+  },
+  {
+    "id": "tongue-twister",
+    "color": "red",
+    "topic": "Sprache",
+    "value": 2,
+    "title": "Zungenbrecher",
+    "instructions": "Sagt abwechselnd dreimal schnell: «Fischers Fritz fischt frische Fische.» Wer sich zuerst verhaspelt, verliert.",
+    "feedWin": "{winner} hat die schnellere Zunge und klaut {loserFamily} {value} Punkte."
+  },
+  {
+    "id": "gifts-a-to-z",
+    "color": "red",
+    "topic": "Sprache",
+    "value": 2,
+    "title": "Geschenke von A bis Z",
+    "instructions": "Nennt abwechselnd ein Geschenk mit dem nächsten Buchstaben: A wie Adventskalender, B wie … Wer länger als fünf Sekunden braucht, verliert."
+  },
+  {
+    "id": "coin-tower",
+    "color": "red",
+    "topic": "Geschick",
+    "value": 2,
+    "title": "Münzturm",
+    "instructions": "Stapelt abwechselnd eine Münze auf denselben Turm. Bei wem der Turm umfällt, verliert."
+  },
+  {
+    "id": "guetzli-guess",
+    "color": "red",
+    "topic": "Schätzen",
+    "value": 3,
+    "title": "Guetzli-Dose",
+    "instructions": "Schätzt beide, wie viele Guetzli in der Dose auf dem Buffet sind. Zählt nach: Wer näher dran ist, gewinnt.",
+    "location": "Buffet"
+  },
+  {
+    "id": "carol-quiz",
+    "color": "red",
+    "topic": "Musik",
+    "value": 3,
+    "title": "Lieder erraten",
+    "instructions": "Bittet eine dritte Person, Weihnachtslieder anzusummen. Wer zuerst drei Lieder erkennt, gewinnt.",
+    "location": "Klavier"
+  }
+]

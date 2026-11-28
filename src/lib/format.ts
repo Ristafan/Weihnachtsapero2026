@@ -39,7 +39,37 @@ const REASONS: Record<string, string> = {
   invalid_count: "Bitte eine Zahl von 1 bis 200 eingeben.",
   too_many_cards: "Es gibt schon zu viele Karten.",
   unknown_family: "Diese Familie gibt es nicht.",
+  not_running: "Gerade können keine neuen Herausforderungen starten.",
+  self_inactive: "Du bist gerade nicht dabei.",
+  self_busy: "Du spielst gerade schon.",
+  target_unknown: "Diese Person gibt es nicht mehr.",
+  target_inactive: "Diese Person ist nicht mehr dabei.",
+  target_busy: "Diese Person spielt gerade.",
+  same_family: "Das ist deine eigene Familie.",
+  round_rule: "Fordere zuerst die anderen in dieser Familie heraus.",
+  no_paeckli: "Es gibt gerade keine Päckli.",
+  duel_not_allowed: "Duell nicht mehr möglich – wähle ein anderes Päckli.",
+  paeckli_unavailable: "Dieses Päckli ist nicht mehr verfügbar.",
+  offer_unknown: "Diese Auswahl ist nicht mehr gültig.",
+  already_done: "Das ist schon erledigt.",
+  game_finished: "Das Spiel ist vorbei.",
+  not_yours: "Das ist nicht deine Herausforderung.",
+  not_found: "Diese Herausforderung gibt es nicht mehr.",
+  already_sent_back: "Ihr habt schon ein anderes Päckli genommen.",
+  no_replacement: "Es gibt kein anderes passendes Päckli.",
+  answer_required: "Tragt zuerst eure Antwort ein.",
+  wrong_color: "Das passt nicht zu diesem Päckli.",
+  wrong_phase: "Das geht in dieser Phase nicht.",
 };
+
+export type PaeckliColor = "green" | "red";
+
+/** "Challenge" (green) or "Duell" (red), spec §3. */
+export const paeckliKind = (color: PaeckliColor) => (color === "red" ? "Duell" : "Challenge");
+
+/** Green: points for both; red: stake. */
+export const valueText = (color: PaeckliColor, value: number) =>
+  color === "red" ? `Einsatz ${value}` : `${value} ${value === 1 ? "Punkt" : "Punkte"}`;
 
 export function reasonText(reason: string): string {
   return REASONS[reason] ?? "Etwas ist schiefgelaufen. Bitte nochmals versuchen.";
