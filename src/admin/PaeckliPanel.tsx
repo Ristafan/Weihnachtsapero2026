@@ -61,8 +61,8 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
   const enabled = list?.filter((p) => p.enabled).length ?? 0;
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-pine-light p-5">
-      <h2 className="text-2xl font-bold">Päckli</h2>
+    <section className="flex flex-col gap-3 rounded-lg border border-cream/15 bg-pine-deep/70 p-4">
+      <h2 className="text-xl font-bold">Päckli</h2>
       <p>
         {green} grün, {red} rot, davon {enabled} aktiv.
       </p>

@@ -8,13 +8,18 @@ export const AGE_GROUPS: { value: AgeGroup; label: string }[] = [
   { value: "50plus", label: "50+" },
 ];
 
-/**
- * The default family name already starts with "Familie" (FR-13), so FR-9's
- * "Du bist in Familie {Name}" would read "Familie Familie Blau". Only prefix
- * names that don't start with it (e.g. after a rename to "Die Elche").
- */
+/** Family name for display: shown exactly as chosen ("Familie Blau", "Die Elche"). */
 export function familyLabel(name: string): string {
-  return /^familie\s/i.test(name) ? name : `Familie ${name}`;
+  return name.trim();
+}
+
+/**
+ * Family name inside a sentence (FR-9 "Du bist in Familie {Name}"): the default
+ * names already start with "Familie"; a renamed family reads "der Familie «Die Elche»".
+ */
+export function familyPhrase(name: string): string {
+  const n = name.trim();
+  return /^familie\s/i.test(n) ? n : `der Familie «${n}»`;
 }
 
 export function familyColor(colorKey: string): FamilyColor {

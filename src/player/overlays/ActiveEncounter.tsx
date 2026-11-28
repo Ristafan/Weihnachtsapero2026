@@ -1,12 +1,15 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import { paeckliKind, valueText } from "../../lib/format";
+import { familyColor, paeckliKind, valueText } from "../../lib/format";
 import { useRun } from "../../lib/useRun";
+import { Animal } from "../../ui/Animal";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
+import { PinIcon } from "../../ui/Icons";
 import { Overlay } from "../../ui/Overlay";
-import { PaeckliBox } from "../../ui/PaeckliBox";
+import { GiftBox } from "../../ui/PaeckliBox";
+import { Notice } from "../../ui/Section";
 import type { Mine } from "../PlayerApp";
 
 type Active = Extract<NonNullable<Mine["open"]>, { state: "ACTIVE" }>;
@@ -14,7 +17,7 @@ type Confirm = "lost" | "abort" | "sendBack" | null;
 
 const ANSWER_MAX = 60;
 
-/** Both phones: unwrapped Päckli, send back (once), results, abort (§5.6). */
+/** Both phones: the unwrapped Päckli, send back (once), results, abort (§5.6). */
 export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: string; encounter: Active }) {
   const sendBack = useMutation(api.encounters.sendBack);
   const greenResult = useMutation(api.encounters.greenResult);
@@ -26,92 +29,63 @@ export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: str
   const [confirm, setConfirm] = useState<Confirm>(null);
 
   const p = encounter.paeckli;
-  const other = encounter.other.name;
+  const other = encounter.other;
   const args = { sessionToken, encounterId: encounter.encounterId };
   const isRed = p.color === "red";
   const answerMissing = p.requiresAnswer && !answer.trim();
-
-  const confirmAnd = async (fn: () => Promise<{ ok: boolean } | null>) => {
+  const closeAfter = async (fn: () => Promise<unknown>) => {
     await fn();
     setConfirm(null);
   };
 
-  if (confirm === "lost") {
-    return (
-      <ConfirmDialog
-        title="Hast du wirklich verloren?"
-        confirmLabel="Ja, ich habe verloren"
-        pending={pending}
-        onConfirm={() => confirmAnd(() => run(() => iLost(args)))}
-        onCancel={() => setConfirm(null)}
-      >
-        <p className="text-xl">
-          {other} bekommt {p.value} {p.value === 1 ? "Punkt" : "Punkte"}, deine Familie verliert {p.value}.
-        </p>
-      </ConfirmDialog>
-    );
-  }
-  if (confirm === "abort") {
-    return (
-      <ConfirmDialog
-        title={isRed ? "Duell abbrechen?" : "Challenge abbrechen?"}
-        confirmLabel="Ja, abbrechen"
-        pending={pending}
-        onConfirm={() => confirmAnd(() => run(() => abort(args)))}
-        onCancel={() => setConfirm(null)}
-      >
-        <p className="text-xl">
-          {isRed ? `Das Duell endet erst, wenn auch ${other} abbricht.` : "Es zählt nicht, niemand bekommt Punkte."}
-        </p>
-      </ConfirmDialog>
-    );
-  }
-  if (confirm === "sendBack") {
-    return (
-      <ConfirmDialog
-        title="Anderes Päckli nehmen?"
-        confirmLabel="Ja, anderes Päckli"
-        pending={pending}
-        onConfirm={() => confirmAnd(() => run(() => sendBack(args)))}
-        onCancel={() => setConfirm(null)}
-      >
-        <p className="text-xl">Das geht nur einmal pro Herausforderung.</p>
-      </ConfirmDialog>
-    );
-  }
-
   return (
     <Overlay label={p.title}>
-      <p className="text-lg">
-        {paeckliKind(p.color)} mit <strong>{other}</strong> · {valueText(p.color, p.value)}
-      </p>
-      <PaeckliBox paeckli={p} size="lg" />
-      <h2 className="text-3xl font-bold leading-tight text-gold">{p.title}</h2>
-      <p className="whitespace-pre-line text-xl">{p.instructions}</p>
-      {p.location && <p className="text-lg">Ort: {p.location}</p>}
+      <div className="flex items-center gap-3">
+        <GiftBox color={p.color} className="h-14 w-14 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2">
+            <span className={`rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-white ${isRed ? "bg-paeckli-red" : "bg-paeckli-green"}`}>
+              {paeckliKind(p.color)}
+            </span>
+            <span className="tabular text-sm font-semibold opacity-80">{valueText(p.color, p.value)}</span>
+          </p>
+          <p className="mt-1 truncate text-base">
+            mit <strong>{other.name}</strong>
+          </p>
+        </div>
+        <div className="flex h-14 w-14 shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-pine-light">
+          <Animal seed={other.playerId} sweater={familyColor(other.colorKey).hex} size={50} bust />
+        </div>
+      </div>
+
+      {/* The unwrapped Päckli: a paper card, easy to read in dim light. */}
+      <article className="rounded-[var(--radius-card)] bg-cream p-5 text-pine-deep shadow-[0_12px_30px_-12px_rgb(0_0_0/0.6)]" style={{ animation: "pop 0.4s ease-out" }}>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-pine/60">{p.topic}</p>
+        <h2 className="mt-1 text-[1.9rem] font-extrabold leading-[1.05] tracking-tight">{p.title}</h2>
+        <p className="mt-3 whitespace-pre-line text-xl leading-snug">{p.instructions}</p>
+        {p.location && (
+          <p className="mt-3 flex items-center gap-1.5 text-lg font-semibold">
+            <PinIcon className="h-5 w-5" /> {p.location}
+          </p>
+        )}
+      </article>
 
       {!isRed && p.requiresAnswer && (
         <label className="flex flex-col gap-2">
-          <span className="font-semibold">{p.answerPrompt ?? "Eure Antwort"}</span>
+          <span className="eyebrow">{p.answerPrompt ?? "Eure Antwort"}</span>
           <input
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
             maxLength={ANSWER_MAX}
             autoComplete="off"
             enterKeyHint="done"
-            className="min-h-14 rounded-2xl border-2 border-cream/40 bg-pine-light px-4 text-xl text-cream outline-none focus:border-gold"
+            className="min-h-14 rounded-xl border-2 border-cream/25 bg-pine-light px-4 text-xl text-cream outline-none focus:border-gold"
           />
         </label>
       )}
 
-      {error && (
-        <p role="alert" className="rounded-2xl bg-cream px-4 py-3 text-lg font-semibold text-pine">
-          {error}
-        </p>
-      )}
-      {isRed && encounter.otherVotedAbort && !encounter.iVotedAbort && (
-        <p className="rounded-2xl bg-cream px-4 py-3 text-lg font-semibold text-pine">{other} möchte abbrechen.</p>
-      )}
+      {error && <Notice tone="error">{error}</Notice>}
+      {isRed && encounter.otherVotedAbort && !encounter.iVotedAbort && <Notice>{other.name} möchte abbrechen.</Notice>}
 
       <div className="mt-auto flex flex-col gap-3">
         {isRed ? (
@@ -127,30 +101,68 @@ export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: str
             >
               Geschafft
             </Button>
-            {answerMissing && <p className="text-base">Tragt zuerst eure Antwort ein.</p>}
+            {answerMissing && <p className="-mt-1 text-center text-sm opacity-75">Tragt zuerst eure Antwort ein.</p>}
             <Button variant="secondary" disabled={pending} onClick={() => run(() => greenResult({ ...args, success: false }))}>
               Nicht geschafft
             </Button>
           </>
         )}
-        {!encounter.sentBack && (
-          <Button variant="ghost" disabled={pending} onClick={() => setConfirm("sendBack")}>
-            Passt gerade nicht
-          </Button>
-        )}
-        {isRed && encounter.iVotedAbort ? (
-          <>
-            <p className="text-lg">Warte, bis {other} auch abbricht …</p>
-            <Button variant="ghost" disabled={pending} onClick={() => run(() => withdrawAbort(args))}>
+        <div className="grid grid-cols-2 gap-3">
+          {!encounter.sentBack ? (
+            <Button variant="ghost" className="px-2 text-base leading-tight" disabled={pending} onClick={() => setConfirm("sendBack")}>
+              Passt gerade nicht
+            </Button>
+          ) : (
+            <span />
+          )}
+          {isRed && encounter.iVotedAbort ? (
+            <Button variant="ghost" className="text-base" disabled={pending} onClick={() => run(() => withdrawAbort(args))}>
               Doch weiterspielen
             </Button>
-          </>
-        ) : (
-          <Button variant="ghost" disabled={pending} onClick={() => setConfirm("abort")}>
-            Abbrechen
-          </Button>
-        )}
+          ) : (
+            <Button variant="ghost" className="text-base" disabled={pending} onClick={() => setConfirm("abort")}>
+              Abbrechen
+            </Button>
+          )}
+        </div>
+        {isRed && encounter.iVotedAbort && <p className="text-center text-sm opacity-75">Warte, bis {other.name} auch abbricht …</p>}
       </div>
+
+      {confirm === "lost" && (
+        <ConfirmDialog
+          title="Hast du wirklich verloren?"
+          confirmLabel="Ja, ich habe verloren"
+          pending={pending}
+          onConfirm={() => closeAfter(() => run(() => iLost(args)))}
+          onCancel={() => setConfirm(null)}
+        >
+          <p>
+            {other.name} bekommt {p.value} {p.value === 1 ? "Punkt" : "Punkte"}, deine Familie verliert {p.value}.
+          </p>
+        </ConfirmDialog>
+      )}
+      {confirm === "abort" && (
+        <ConfirmDialog
+          title={isRed ? "Duell abbrechen?" : "Challenge abbrechen?"}
+          confirmLabel="Ja, abbrechen"
+          pending={pending}
+          onConfirm={() => closeAfter(() => run(() => abort(args)))}
+          onCancel={() => setConfirm(null)}
+        >
+          <p>{isRed ? `Das Duell endet erst, wenn auch ${other.name} abbricht.` : "Es zählt nicht, niemand bekommt Punkte."}</p>
+        </ConfirmDialog>
+      )}
+      {confirm === "sendBack" && (
+        <ConfirmDialog
+          title="Anderes Päckli nehmen?"
+          confirmLabel="Ja, anderes Päckli"
+          pending={pending}
+          onConfirm={() => closeAfter(() => run(() => sendBack(args)))}
+          onCancel={() => setConfirm(null)}
+        >
+          <p>Ihr bekommt eines mit gleicher Farbe und gleichem Wert. Das geht nur einmal.</p>
+        </ConfirmDialog>
+      )}
     </Overlay>
   );
 }

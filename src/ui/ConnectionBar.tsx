@@ -28,6 +28,7 @@ export function ConnectionBar() {
   }, [disconnectedSince]);
 
   if (disconnectedSince === null || shownFor !== disconnectedSince) return null;
+  if (import.meta.env.DEV && window.location.pathname.startsWith("/__preview")) return null; // previews have no backend
   return (
     <div
       role="status"

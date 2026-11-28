@@ -18,7 +18,7 @@ export function FamiliesPanel({ adminToken }: { adminToken: string }) {
 
   return (
     <section className={panelClass}>
-      <h2 className="text-2xl font-bold">Familien</h2>
+      <h2 className="text-xl font-bold">Familien</h2>
       {data.families.map((f) => (
         <FamilyRow key={f.familyId} adminToken={adminToken} family={f} />
       ))}

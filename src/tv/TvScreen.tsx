@@ -1,11 +1,14 @@
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import { formatRemaining, useClockSync, useServerNow } from "../lib/clock";
 import { familyColor, familyLabel } from "../lib/format";
+import { Animal } from "../ui/Animal";
+import { FamilyPhoto } from "../ui/FamilyPhoto";
 import { HatIcon } from "../ui/HatIcon";
 import { FinaleReveal } from "./FinaleReveal";
+import { useFlip } from "./useFlip";
 
 export type TvState = FunctionReturnType<typeof api.tv.state>;
 
@@ -20,109 +23,207 @@ export function TvScreen() {
   useWakeLock();
   const state = useQuery(api.tv.state);
   const now = useServerNow(500);
+  return <TvView state={state} now={now} />;
+}
 
+/** Presentational, so the dev preview can render it with sample data. */
+export function TvView({ state, now }: { state: TvState | undefined; now: number }) {
   return (
-    <div
-      className="flex h-dvh w-full flex-col overflow-hidden bg-pine text-cream"
-      style={{ fontSize: "clamp(32px, 3.4vh, 72px)" }}
-    >
+    <div className="bg-app flex h-dvh w-full flex-col overflow-hidden text-cream" style={{ fontSize: "clamp(32px, 3.3vh, 72px)" }}>
       <FullscreenHint />
       {!state ? (
         <p className="m-auto">Verbindung wird hergestellt …</p>
       ) : state.phase === "FINISHED" && state.finale ? (
         <FinaleReveal finale={state.finale} />
       ) : (
-        <Board state={state} now={now} />
+        <>
+          <Header state={state} now={now} />
+          {state.phase === "LOBBY" ? <Lobby state={state} /> : state.phase === "FAMILIENRUNDE" ? <Familienrunde state={state} /> : <Board state={state} />}
+        </>
       )}
-      {state?.hat && state.hat.changedAt && now - state.hat.changedAt < HAT_HIGHLIGHT_MS && (
-        <HatHighlight name={state.hat.name} />
-      )}
+      {state?.hat && state.hat.changedAt && now - state.hat.changedAt < HAT_HIGHLIGHT_MS && <HatHighlight hat={state.hat} />}
     </div>
   );
 }
 
-function Board({ state, now }: { state: TvState; now: number }) {
+function Header({ state, now }: { state: TvState; now: number }) {
   return (
-    <>
-      <header className="flex items-center justify-between gap-[1em] px-[1.2em] py-[0.6em]">
-        <h1 className="font-serif text-[1.6em] font-bold text-gold">Die Weihnachtsfamilien</h1>
-        <PhaseLine state={state} now={now} />
-      </header>
-
-      {state.phase === "LOBBY" ? (
-        <div className="m-auto max-w-[80%] text-center">
-          <p className="text-[1.8em] font-bold">Willkommen!</p>
-          <p className="mt-[0.6em] text-[1.2em]">Scanne deine Karte mit der Handykamera und mach mit.</p>
-          <p className="mt-[0.4em]">Das Spiel startet bald.</p>
+    <header className="flex items-center justify-between gap-[1em] px-[1.1em] pb-[0.35em] pt-[0.6em]">
+      <div className="flex items-center gap-[0.45em]">
+        <img src="/icon.svg" alt="" className="h-[1.6em] w-[1.6em] rounded-[0.3em]" />
+        <h1 className="text-[1.35em] font-extrabold leading-none tracking-tight">
+          Die <span className="text-gold">Weihnachts</span>familien
+        </h1>
+      </div>
+      {state.phase === "COUNTDOWN" && state.countdownEndsAt ? (
+        <div className="flex items-center gap-[0.5em] rounded-[0.5em] bg-gold px-[0.7em] py-[0.2em] text-pine-deep">
+          <span className="text-[0.7em] font-bold uppercase tracking-wider">Familienrunde in</span>
+          <span className="font-display tabular text-[1.4em] font-extrabold leading-none">{formatRemaining(state.countdownEndsAt - now)}</span>
         </div>
-      ) : state.phase === "FAMILIENRUNDE" ? (
-        <div className="m-auto text-center">
-          <p className="text-[2.6em] font-bold text-gold">Familienrunde läuft</p>
-        </div>
-      ) : (
-        <main className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-[1em] px-[1.2em]">
-          <section className="min-h-0">
-            <h2 className="mb-[0.3em] text-[0.9em] uppercase tracking-wider text-gold">Familien</h2>
-            <ol className="flex flex-col gap-[0.25em]">
-              {state.familyRanking.map((f) => (
-                <li key={f.familyId} className="flex items-center gap-[0.6em] rounded-[0.4em] bg-pine-light px-[0.6em] py-[0.25em]">
-                  <span className="w-[1.6em] text-right font-bold">{f.place}.</span>
-                  <span className="h-[1em] w-[1em] shrink-0 rounded-full" style={{ backgroundColor: familyColor(f.colorKey).hex }} />
-                  <span className="truncate text-[1.15em] font-bold">{familyLabel(f.name)}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-          <section className="min-h-0">
-            <h2 className="mb-[0.3em] text-[0.9em] uppercase tracking-wider text-gold">Top 5</h2>
-            {state.topPlayers.length === 0 ? (
-              <p className="opacity-70">Noch keine Punkte.</p>
-            ) : (
-              <ol className="flex flex-col gap-[0.2em]">
-                {state.topPlayers.map((p) => (
-                  <li key={p.playerId} className="flex items-center gap-[0.5em]">
-                    <span className="w-[1.6em] text-right font-bold">{p.place}.</span>
-                    <span className="h-[0.7em] w-[0.7em] shrink-0 rounded-full" style={{ backgroundColor: familyColor(p.colorKey).hex }} />
-                    <span className="truncate">{p.name}</span>
-                    {p.hasHat && <HatIcon className="h-[1.1em] w-auto shrink-0" />}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </main>
-      )}
-
-      <footer className="px-[1.2em] pb-[0.8em] pt-[0.4em]">
-        <ul className="flex flex-col gap-[0.15em] text-[0.8em]">
-          {state.feed.map((f, i) => (
-            <li key={f.feedId} className={`truncate ${i === 0 ? "font-bold" : "opacity-80"} animate-[fadein_0.6s_ease-out]`}>
-              {f.text}
-            </li>
-          ))}
-        </ul>
-      </footer>
-    </>
+      ) : state.phase === "RUNNING" ? (
+        <span className="flex items-center gap-[0.35em] rounded-full bg-cream/10 px-[0.6em] py-[0.15em] text-[0.7em] font-bold uppercase tracking-wider">
+          <span className="h-[0.55em] w-[0.55em] animate-pulse rounded-full bg-paeckli-red" /> Live
+        </span>
+      ) : null}
+    </header>
   );
 }
 
-function PhaseLine({ state, now }: { state: TvState; now: number }) {
-  if (state.phase === "COUNTDOWN" && state.countdownEndsAt) {
-    return (
-      <p className="rounded-[0.4em] bg-gold px-[0.6em] py-[0.15em] text-[1.2em] font-bold text-pine">
-        Familienrunde in {formatRemaining(state.countdownEndsAt - now)}
-      </p>
-    );
-  }
-  return null;
+function Panel({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`card flex min-h-0 flex-col px-[0.7em] pb-[0.6em] pt-[0.5em] ${className}`}>
+      <h2 className="eyebrow mb-[0.4em] !text-[0.6em]">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
-function HatHighlight({ name }: { name: string }) {
+function PlaceBadge({ place }: { place: number }) {
+  const medal = place === 1 ? "bg-gold text-pine-deep" : place === 2 ? "bg-[#cfd6d3] text-pine-deep" : place === 3 ? "bg-[#c98a4e] text-pine-deep" : "bg-cream/10 text-cream";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-pine/85">
-      <div className="flex flex-col items-center gap-[0.4em] rounded-[0.6em] bg-cream px-[1.5em] py-[1em] text-pine shadow-2xl">
-        <HatIcon className="h-[3em] w-auto" />
-        <p className="text-[1.6em] font-bold">Die Weihnachtsmütze wandert zu {name}!</p>
+    <span className={`font-display tabular flex h-[1.5em] w-[1.5em] shrink-0 items-center justify-center rounded-full text-[0.9em] font-extrabold ${medal}`}>
+      {place}
+    </span>
+  );
+}
+
+function Board({ state }: { state: TvState }) {
+  const familyRef = useFlip(state.familyRanking.map((f) => f.familyId).join());
+  const playerRef = useFlip(state.topPlayers.map((p) => p.playerId).join());
+
+  return (
+    <main className="grid min-h-0 flex-1 grid-cols-[7fr_5fr] grid-rows-[1fr_auto] gap-[0.55em] px-[1.1em] pb-[0.8em]">
+      <Panel title="Familien">
+        <ol className="flex min-h-0 flex-1 flex-col justify-around gap-[0.3em]">
+          {state.familyRanking.map((f) => {
+            const color = familyColor(f.colorKey);
+            return (
+              <li
+                key={f.familyId}
+                ref={familyRef(f.familyId)}
+                className="flex items-center gap-[0.5em] rounded-[0.45em] bg-pine-deep/45 py-[0.25em] pl-[0.35em] pr-[0.5em]"
+                style={{ boxShadow: `inset 0.28em 0 0 ${color.hex}` }}
+              >
+                <span className="w-[0.15em]" />
+                <PlaceBadge place={f.place} />
+                <span className="font-display min-w-0 flex-1 truncate text-[1.25em] font-bold leading-tight">{familyLabel(f.name)}</span>
+                <span className="flex shrink-0 -space-x-[0.35em]">
+                  {f.memberIds.slice(0, 7).map((id) => (
+                    <span key={id} className="flex h-[1.45em] w-[1.45em] items-end justify-center overflow-hidden rounded-full bg-pine-light ring-[0.08em] ring-pine-deep">
+                      <Animal seed={id} sweater={color.hex} size={40} bust className="h-[1.4em] w-auto" />
+                    </span>
+                  ))}
+                  {f.memberIds.length > 7 && (
+                    <span className="flex h-[1.45em] w-[1.45em] items-center justify-center rounded-full bg-pine-light text-[0.55em] font-bold ring-[0.08em] ring-pine-deep">
+                      +{f.memberIds.length - 7}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </Panel>
+
+      <Panel title="Top 5">
+        {state.topPlayers.length === 0 ? (
+          <p className="m-auto text-[0.8em] opacity-70">Noch hat niemand Punkte.</p>
+        ) : (
+          <ol className="flex flex-1 flex-col justify-start gap-[0.25em]">
+            {state.topPlayers.map((p) => {
+              const color = familyColor(p.colorKey);
+              return (
+                <li key={p.playerId} ref={playerRef(p.playerId)} className="flex items-center gap-[0.45em] rounded-[0.45em] bg-pine-deep/45 px-[0.35em] py-[0.15em]">
+                  <PlaceBadge place={p.place} />
+                  <span className="flex h-[1.7em] w-[1.7em] shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light">
+                    <Animal seed={p.playerId} sweater={color.hex} size={48} bust hat={p.hasHat} className="h-[1.65em] w-auto" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[1.05em] font-bold">{p.name}</span>
+                  {p.hasHat && <HatIcon className="h-[0.95em] w-auto shrink-0" />}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Panel>
+
+      <Panel title="Neuigkeiten" className="col-span-2">
+        <ul className="flex flex-col gap-[0.15em]">
+          {state.feed.length === 0 && <li className="opacity-70">Hier erscheint, was gerade passiert.</li>}
+          {state.feed.map((f, i) => (
+            <li
+              key={f.feedId}
+              className={`flex items-baseline gap-[0.5em] leading-snug ${i === 0 ? "font-semibold" : "opacity-75"}`}
+              style={i === 0 ? { animation: "fadein 0.7s ease-out" } : undefined}
+            >
+              <span className="tabular shrink-0 text-[0.65em] opacity-70">
+                {new Date(f.createdAt).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+              <span className={`min-w-0 ${i === 0 ? "text-[1em]" : "truncate text-[0.9em]"}`}>{f.text}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </main>
+  );
+}
+
+function Lobby({ state }: { state: TvState }) {
+  const families = state.lobbyFamilies ?? [];
+  const total = families.reduce((n, f) => n + f.members.length, 0);
+  return (
+    <main className="grid min-h-0 flex-1 grid-cols-[4fr_7fr] gap-[0.7em] px-[1.1em] pb-[0.8em]">
+      <section className="flex flex-col justify-center gap-[0.5em]">
+        <p className="eyebrow !text-[0.6em]">Willkommen</p>
+        <p className="font-display text-[2.4em] font-extrabold leading-[1.02] tracking-tight">Scanne deine Karte und mach mit.</p>
+        <p className="text-[0.85em] opacity-80">Handykamera auf den QR-Code halten. Du kommst in eine Familie und forderst die anderen heraus.</p>
+        <p className="font-display mt-[0.4em] text-[1.1em] font-bold">
+          <span className="tabular text-gold">{total}</span> {total === 1 ? "Person ist" : "Personen sind"} schon da.
+        </p>
+      </section>
+      <section className="grid min-h-0 grid-cols-2 gap-[0.5em]">
+        {families.map((f) => {
+          const color = familyColor(f.colorKey);
+          return (
+            <div key={f.familyId} className="card flex min-h-0 flex-col overflow-hidden" style={{ background: `radial-gradient(ellipse at 50% 110%, ${color.hex}40, rgb(26 69 53 / 0.85) 70%)` }}>
+              <p className="flex items-center gap-[0.35em] px-[0.5em] pt-[0.35em] text-[0.75em] font-bold">
+                <span className="h-[0.6em] w-[0.6em] rounded-full" style={{ backgroundColor: color.hex }} />
+                {familyLabel(f.name)}
+              </p>
+              <div className="mt-auto px-[0.3em]">
+                <FamilyPhoto members={f.members} color={color.hex} size={92} perRow={4} large />
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    </main>
+  );
+}
+
+function Familienrunde({ state }: { state: TvState }) {
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-[0.8em] px-[1.1em] pb-[1em] text-center">
+      <p className="eyebrow !text-[0.7em]">Finale</p>
+      <p className="font-display text-[3.2em] font-extrabold leading-none tracking-tight text-gold">Familienrunde läuft</p>
+      <div className="mt-[0.4em] flex flex-wrap justify-center gap-[0.5em]">
+        {state.familyRanking.map((f) => (
+          <span key={f.familyId} className="font-display rounded-[0.4em] px-[0.6em] py-[0.2em] text-[0.9em] font-bold" style={{ backgroundColor: familyColor(f.colorKey).hex, color: familyColor(f.colorKey).fg }}>
+            {familyLabel(f.name)}
+          </span>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function HatHighlight({ hat }: { hat: NonNullable<TvState["hat"]> }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-pine-deep/80">
+      <div className="flex flex-col items-center gap-[0.3em] rounded-[0.7em] bg-cream px-[1.6em] py-[0.9em] text-pine-deep shadow-2xl" style={{ animation: "pop 0.6s ease-out" }}>
+        <Animal seed={hat.playerId} sweater={familyColor(hat.colorKey).hex} size={200} hat className="h-[5.5em] w-auto" />
+        <p className="eyebrow !text-[0.6em] !text-pine/70">Neue Weihnachtsmütze</p>
+        <p className="font-display text-[1.8em] font-extrabold leading-none">Sie wandert zu {hat.name}!</p>
       </div>
     </div>
   );
@@ -160,7 +261,7 @@ function FullscreenHint() {
         void document.documentElement.requestFullscreen?.().catch(() => undefined);
         setHidden(true);
       }}
-      className="fixed right-[0.5em] top-[0.5em] z-40 rounded-[0.3em] bg-pine-light px-[0.5em] py-[0.2em] text-[0.5em] opacity-60"
+      className="fixed bottom-[0.4em] right-[0.5em] z-40 rounded-[0.3em] bg-pine-light px-[0.5em] py-[0.15em] text-[0.45em] opacity-50"
     >
       Vollbild
     </button>

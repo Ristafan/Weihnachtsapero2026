@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { ageGroupValidator } from "./schema";
 import { assignFamily } from "./lib/assign";
@@ -7,7 +8,7 @@ import { createSession, getPlayerBySession, requirePlayer } from "./lib/auth";
 import { findCard } from "./lib/cards";
 import { addFeed } from "./lib/feed";
 import { updateHat } from "./lib/hat";
-import { currentPhase, ensureGame } from "./lib/game";
+import { ensureGame, getGame } from "./lib/game";
 import { familySummary, insertPlayer, isNameTaken, normalizeName } from "./lib/players";
 
 /**
@@ -49,6 +50,7 @@ export const register = mutation({
     return {
       ok: true as const,
       sessionToken,
+      playerId: player._id,
       playerName: player.name,
       family: await familySummary(ctx, familyId),
     };
@@ -71,43 +73,71 @@ export const leave = mutation({
       text: `${me.name} verabschiedet sich.`,
       familyIds: [me.familyId],
       playerIds: [me._id],
+      actorId: me._id,
     });
     await updateHat(ctx);
     return { ok: true as const };
   },
 });
 
-const FAMILY_FEED_SCAN = 60;
-const FAMILY_FEED_LINES = 10;
+const FAMILY_FEED_SCAN = 80;
+const FAMILY_FEED_LINES = 15;
 
-/** Minimal "who am I" for the home screen. Returns null without a valid session. */
+/** The player's own view: profile, own family, members, family chat. Null without a valid session. */
 export const me = query({
   args: { sessionToken: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const player = await getPlayerBySession(ctx, args.sessionToken);
     if (!player) return null;
+    const game = await getGame(ctx);
     const family = await ctx.db.get("families", player.familyId);
     const members = await ctx.db
       .query("players")
       .withIndex("by_family_status", (q) => q.eq("familyId", player.familyId))
       .take(500);
+
+    // FR-20: events involving this family plus game-wide ones (no family), newest
+    // last like a chat. The actor is the "sender"; none means a system message.
+    const events = (await ctx.db.query("feed").order("desc").take(FAMILY_FEED_SCAN))
+      .filter((f) => !f.hidden && (f.familyIds.length === 0 || f.familyIds.includes(player.familyId)))
+      .slice(0, FAMILY_FEED_LINES)
+      .reverse();
+    const actorIds = [...new Set(events.flatMap((f) => (f.actorId ? [f.actorId] : [])))];
+    const actors = new Map<Id<"players">, { name: string; colorKey: string }>();
+    for (const id of actorIds) {
+      const actor = await ctx.db.get("players", id);
+      const actorFamily = actor ? await ctx.db.get("families", actor.familyId) : null;
+      if (actor && actor.status !== "deleted") actors.set(id, { name: actor.name, colorKey: actorFamily?.colorKey ?? "blau" });
+    }
+
     return {
       playerId: player._id,
       name: player.name,
       status: player.status,
       points: player.points,
-      phase: await currentPhase(ctx),
+      phase: game?.phase ?? "LOBBY",
       // Own family only: its points may be shown, members' points never (FR-19).
       family: family ? { name: family.name, colorKey: family.colorKey, points: family.points } : null,
       members: members
         .filter((m) => m.status !== "deleted")
-        .map((m) => ({ playerId: m._id, name: m.name, gone: m.status === "gone", isMe: m._id === player._id }))
+        .map((m) => ({
+          playerId: m._id,
+          name: m.name,
+          gone: m.status === "gone",
+          isMe: m._id === player._id,
+          hasHat: m._id === game?.hatHolderId,
+        }))
         .sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
-      // FR-20: recent events involving this family (§3 note: filtered in code).
-      feed: (await ctx.db.query("feed").order("desc").take(FAMILY_FEED_SCAN))
-        .filter((f) => !f.hidden && f.familyIds.includes(player.familyId))
-        .slice(0, FAMILY_FEED_LINES)
-        .map((f) => ({ feedId: f._id, text: f.text, createdAt: f._creationTime })),
+      feed: events.map((f) => {
+        const actor = f.actorId ? actors.get(f.actorId) : undefined;
+        return {
+          feedId: f._id,
+          type: f.type,
+          text: f.text,
+          createdAt: f._creationTime,
+          actor: actor && f.actorId ? { playerId: f.actorId, ...actor, isMe: f.actorId === player._id } : null,
+        };
+      }),
     };
   },
 });

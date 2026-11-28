@@ -57,7 +57,7 @@ export function ToolsPanel({ adminToken }: { adminToken: string }) {
 
   return (
     <section className={panelClass}>
-      <h2 className="text-2xl font-bold">Sicherung und Test</h2>
+      <h2 className="text-xl font-bold">Sicherung und Test</h2>
       <p className={due ? "rounded-xl bg-gold px-3 py-2 font-bold text-pine" : ""}>
         {lastExport ? `Letzter Export auf diesem Gerät: ${clockTime(lastExport)}.` : "Noch kein Export auf diesem Gerät."}
         {due && " Zeit für einen Export (stündlich)."}

@@ -9,6 +9,7 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as analytics from "../analytics.js";
 import type * as backup from "../backup.js";
 import type * as cards from "../cards.js";
 import type * as challenge from "../challenge.js";
@@ -42,6 +43,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  analytics: typeof analytics;
   backup: typeof backup;
   cards: typeof cards;
   challenge: typeof challenge;

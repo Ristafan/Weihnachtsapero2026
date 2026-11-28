@@ -28,7 +28,7 @@ export function PlayersPanel({ adminToken }: { adminToken: string }) {
 
   return (
     <section className={panelClass}>
-      <h2 className="text-2xl font-bold">Spieler ({data.players.length})</h2>
+      <h2 className="text-xl font-bold">Spieler ({data.players.length})</h2>
       <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Suchen" className={inputClass} />
       <ul className="flex flex-col gap-2">
         {shown.map((p) => (

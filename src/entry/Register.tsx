@@ -4,9 +4,10 @@ import { api } from "../../convex/_generated/api";
 import { AGE_GROUPS, reasonText, type AgeGroup } from "../lib/format";
 import { setSessionToken } from "../lib/session";
 import { Button } from "../ui/Button";
-import { Title } from "../ui/Screen";
+import { Brand, Title } from "../ui/Screen";
+import { Notice } from "../ui/Section";
 
-export type Registered = { playerName: string; family: { name: string; colorKey: string } };
+export type Registered = { playerId: string; playerName: string; family: { name: string; colorKey: string } };
 
 /** FR-7: first name + age group → FR-8 assignment on the server. */
 export function Register({ cardToken, onDone }: { cardToken: string; onDone: (r: Registered) => void }) {
@@ -36,14 +37,16 @@ export function Register({ cardToken, onDone }: { cardToken: string; onDone: (r:
     }
   }
 
-  const trimmed = name.trim();
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
-      <Title>Die Weihnachtsfamilien</Title>
-      <p className="text-xl">Willkommen! Wie heisst du?</p>
+    <form onSubmit={submit} className="flex flex-1 flex-col gap-6">
+      <Brand />
+      <div>
+        <Title>Willkommen!</Title>
+        <p className="mt-2 text-xl opacity-85">Zwei kurze Fragen, dann bist du in einer Familie.</p>
+      </div>
 
       <label className="flex flex-col gap-2">
-        <span className="font-semibold">Vorname</span>
+        <span className="eyebrow">Dein Vorname</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -51,36 +54,39 @@ export function Register({ cardToken, onDone }: { cardToken: string; onDone: (r:
           autoComplete="off"
           autoCapitalize="words"
           enterKeyHint="done"
-          className="min-h-14 rounded-2xl border-2 border-cream/40 bg-pine-light px-4 text-xl text-cream outline-none focus:border-gold"
+          placeholder="z. B. Anna"
+          className="font-display min-h-16 rounded-xl border-2 border-cream/20 bg-pine-light px-4 text-2xl font-bold text-cream outline-none placeholder:font-normal placeholder:text-cream/35 focus:border-gold"
         />
       </label>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-semibold">Wie alt bist du?</legend>
-        {AGE_GROUPS.map((g) => (
-          <button
-            key={g.value}
-            type="button"
-            onClick={() => setAgeGroup(g.value)}
-            aria-pressed={ageGroup === g.value}
-            className={`min-h-16 rounded-2xl border-2 text-2xl font-bold ${
-              ageGroup === g.value ? "border-gold bg-gold text-pine" : "border-cream/40 bg-pine-light text-cream"
-            }`}
-          >
-            {g.label}
-          </button>
-        ))}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="eyebrow mb-2">Wie alt bist du?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {AGE_GROUPS.map((g) => (
+            <button
+              key={g.value}
+              type="button"
+              onClick={() => setAgeGroup(g.value)}
+              aria-pressed={ageGroup === g.value}
+              className={`font-display min-h-16 rounded-xl text-xl font-bold transition ${
+                ageGroup === g.value
+                  ? "bg-gold text-pine-deep shadow-[0_2px_0_0_#8f7215]"
+                  : "bg-pine-light text-cream ring-1 ring-inset ring-cream/15 active:bg-pine-raised"
+              }`}
+            >
+              {g.label}
+            </button>
+          ))}
+        </div>
       </fieldset>
 
-      {error && (
-        <p role="alert" className="rounded-2xl bg-cream px-4 py-3 text-lg font-semibold text-pine">
-          {error}
-        </p>
-      )}
+      {error && <Notice tone="error">{error}</Notice>}
 
-      <Button type="submit" pending={pending} disabled={!trimmed || !ageGroup}>
-        Mitspielen
-      </Button>
+      <div className="mt-auto">
+        <Button type="submit" pending={pending} disabled={!name.trim() || !ageGroup}>
+          Mitspielen
+        </Button>
+      </div>
     </form>
   );
 }

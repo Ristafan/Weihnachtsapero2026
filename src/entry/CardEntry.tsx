@@ -5,7 +5,8 @@ import { api } from "../../convex/_generated/api";
 import { reasonText } from "../lib/format";
 import { getSessionToken, setSessionToken } from "../lib/session";
 import { Button } from "../ui/Button";
-import { Screen, Title } from "../ui/Screen";
+import { Brand, Screen, Title } from "../ui/Screen";
+import { Notice } from "../ui/Section";
 import { Confirmation } from "./Confirmation";
 import { Register, type Registered } from "./Register";
 
@@ -28,14 +29,14 @@ export function CardEntry() {
   if (status === undefined) {
     return (
       <Screen>
-        <p className="text-xl">Karte wird geladen …</p>
+        <p className="m-auto text-xl opacity-80">Karte wird geladen …</p>
       </Screen>
     );
   }
 
   switch (status.kind) {
     case "unknown":
-      return <Message title="Diese Karte kennen wir nicht." />;
+      return <Message title="Diese Karte kennen wir nicht." text="Frag beim Spielleiter nach einer neuen Karte." />;
     case "closed":
       return <Message title="Das Spiel ist vorbei." text="Danke fürs Mitspielen!" />;
     case "unclaimed":
@@ -45,7 +46,9 @@ export function CardEntry() {
         </Screen>
       );
     case "claimed_other":
-      return <Message title={`Diese Karte gehört ${status.name}.`} showBack />;
+      return (
+        <Message title={`Diese Karte gehört ${status.name}.`} text="Mit fremden Karten kann man nichts machen." showBack />
+      );
     case "claimed_self_or_none":
       if (status.loggedIn && !status.gone) return <Navigate to="/" replace />;
       return <Restore cardToken={token} sessionToken={sessionToken} name={status.name} gone={status.gone} />;
@@ -75,14 +78,20 @@ function Restore(props: { cardToken: string; sessionToken?: string; name: string
 
   return (
     <Screen>
-      <Title>{props.gone ? `Wieder dabei, ${props.name}?` : `Bist du ${props.name}?`}</Title>
-      {error && <p role="alert" className="text-lg">{error}</p>}
-      <Button onClick={confirm} pending={pending}>
-        {props.gone ? "Ja, ich spiele wieder mit" : `Ja, ich bin ${props.name}`}
-      </Button>
-      <Button variant="ghost" onClick={() => navigate("/", { replace: true })}>
-        Nein
-      </Button>
+      <Brand />
+      <div className="my-auto flex flex-col gap-3">
+        <p className="eyebrow">{props.gone ? "Schön, dass du da bist" : "Diese Karte ist schon vergeben"}</p>
+        <Title>{props.gone ? `Wieder dabei, ${props.name}?` : `Bist du ${props.name}?`}</Title>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <div className="flex flex-col gap-3">
+        <Button onClick={confirm} pending={pending}>
+          {props.gone ? "Ja, ich spiele wieder mit" : `Ja, ich bin ${props.name}`}
+        </Button>
+        <Button variant="ghost" onClick={() => navigate("/", { replace: true })}>
+          Nein
+        </Button>
+      </div>
     </Screen>
   );
 }
@@ -91,8 +100,11 @@ function Message({ title, text, showBack = false }: { title: string; text?: stri
   const navigate = useNavigate();
   return (
     <Screen>
-      <Title>{title}</Title>
-      {text && <p className="text-xl">{text}</p>}
+      <Brand />
+      <div className="my-auto flex flex-col gap-3">
+        <Title>{title}</Title>
+        {text && <p className="text-xl opacity-85">{text}</p>}
+      </div>
       {showBack && (
         <Button variant="secondary" onClick={() => navigate("/", { replace: true })}>
           Zurück zum Spiel
