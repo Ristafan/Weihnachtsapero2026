@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireAdmin } from "./lib/auth";
-import { ensureGame } from "./lib/game";
-import { quizAnswers } from "./lib/quiz";
+import { getPlayerBySession, requireAdmin } from "./lib/auth";
+import { ensureGame, getGame } from "./lib/game";
+import { QUIZ_QUESTIONS, quizAnswers, quizOpen } from "./lib/quiz";
 
 // FR-44a: the quiz (Familienrunde game 3). The admin sees all answers with
 // every family's value; the TV reveals them one question at a time.
@@ -14,6 +14,33 @@ export const answers = query({
     await requireAdmin(ctx, args.adminToken);
     const game = await ctx.db.query("game").first();
     return { step: game?.quizStep ?? 0, answers: await quizAnswers(ctx) };
+  },
+});
+
+/**
+ * Player: the ten questions once games 1 and 2 are entered (for families who
+ * can't see the TV), plus the answers the admin has revealed so far. Point
+ * details stay off the phones like on the TV.
+ */
+export const forPlayer = query({
+  args: { sessionToken: v.string() },
+  handler: async (ctx, args) => {
+    const me = await getPlayerBySession(ctx, args.sessionToken);
+    const game = await getGame(ctx);
+    if (!me || !game || !quizOpen(game)) return null;
+    const step = game.quizStep ?? 0;
+    const answers = step > 0 ? await quizAnswers(ctx) : [];
+    return {
+      step,
+      questions: QUIZ_QUESTIONS.map((q, i) => {
+        const a = i < step ? answers[i] : undefined;
+        return {
+          key: q.key,
+          question: q.question,
+          answer: a ? { winners: a.winners, detail: a.aboutPoints ? null : a.detail, at: a.at ?? null } : null,
+        };
+      }),
+    };
   },
 });
 

@@ -7,6 +7,7 @@ import { ADMIN_CARD_BATCH } from "./lib/cards";
 import { FAMILY_COLORS, defaultFamilyName } from "./lib/colors";
 import { addFeed } from "./lib/feed";
 import { finaleStages, podium } from "./lib/finale";
+import { quizOpen } from "./lib/quiz";
 import { ensureGame, getGame, listFamilies } from "./lib/game";
 import { addPoints } from "./lib/points";
 
@@ -77,10 +78,10 @@ export const FAMILIENRUNDE_GAMES = 3;
 
 /**
  * FR-44: the Familienrunde has 3 games, each entered on its own (placement +
- * points per family). Games 1 and 2 add points and may be entered again to
- * correct them (only the difference is booked). Game 3 (the quiz) needs 1
- * and 2, books its points and ends the game → FINISHED. Accepted in COUNTDOWN
- * too, in case the game master starts early; open encounters are aborted.
+ * points per family) and correctable: entering a game again books only the
+ * difference. Game 3 (the quiz) needs games 1 and 2. `finish` ends the game.
+ * Accepted in COUNTDOWN too, in case the game master starts early; open
+ * encounters are aborted.
  */
 export const submitFamilienrunde = mutation({
   args: {
@@ -105,9 +106,9 @@ export const submitFamilienrunde = mutation({
     if (!complete || !valid) return { ok: false as const, reason: "invalid_results" as const };
 
     const results = game.familienrundeResults ?? [];
-    const isFinal = args.game === FAMILIENRUNDE_GAMES;
-    if (isFinal && !results.some((r) => r.game === 1)) return { ok: false as const, reason: "games_missing" as const };
-    if (isFinal && !results.some((r) => r.game === 2)) return { ok: false as const, reason: "games_missing" as const };
+    if (args.game === FAMILIENRUNDE_GAMES && !quizOpen({ ...game, phase: "FAMILIENRUNDE" })) {
+      return { ok: false as const, reason: "games_missing" as const };
+    }
 
     if (game.countdownJobId) await ctx.scheduler.cancel(game.countdownJobId);
     await abortAllOpen(ctx);
@@ -135,19 +136,24 @@ export const submitFamilienrunde = mutation({
     const familienrundeResults = [...results.filter((r) => r.game !== args.game), { game: args.game, entries: args.entries }].sort(
       (a, b) => a.game - b.game,
     );
-    if (!isFinal) {
-      await ctx.db.patch("game", game._id, { phase: "FAMILIENRUNDE", countdownJobId: undefined, familienrundeResults });
-      return { ok: true as const, finished: false };
-    }
-    await ctx.db.patch("game", game._id, {
-      phase: "FINISHED",
-      countdownJobId: undefined,
-      finaleStep: 0,
-      quizStep: 0,
-      familienrundeResults,
-    });
+    await ctx.db.patch("game", game._id, { phase: "FAMILIENRUNDE", countdownJobId: undefined, familienrundeResults });
+    return { ok: true as const };
+  },
+});
+
+/** FR-44: all three games entered → FINISHED; the finale reveal can start. */
+export const finish = mutation({
+  args: { adminToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const game = await ensureGame(ctx);
+    if (game.phase !== "FAMILIENRUNDE") return wrongPhase;
+    const done = new Set((game.familienrundeResults ?? []).map((r) => r.game));
+    for (let g = 1; g <= FAMILIENRUNDE_GAMES; g++) if (!done.has(g)) return { ok: false as const, reason: "games_missing" as const };
+    await abortAllOpen(ctx);
+    await ctx.db.patch("game", game._id, { phase: "FINISHED", finaleStep: 0, quizStep: 0 });
     await addFeed(ctx, { type: "game_finished", text: "Das Spiel ist vorbei. Danke fürs Mitspielen!" });
-    return { ok: true as const, finished: true };
+    return { ok: true as const };
   },
 });
 

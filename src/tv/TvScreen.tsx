@@ -205,6 +205,7 @@ function Lobby({ state }: { state: TvState }) {
 
 function Familienrunde({ state }: { state: TvState }) {
   if (state.quiz) return <QuizAnswer quiz={state.quiz} />;
+  if (state.quizQuestions) return <QuizQuestions questions={state.quizQuestions} />;
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-[0.8em] px-[1.1em] pb-[1em] text-center">
       <p className="eyebrow !text-[0.7em]">Finale</p>
@@ -216,6 +217,27 @@ function Familienrunde({ state }: { state: TvState }) {
           </span>
         ))}
       </div>
+    </main>
+  );
+}
+
+/** FR-44a: the ten questions for guessing, before the reveal. */
+function QuizQuestions({ questions }: { questions: string[] }) {
+  return (
+    <main className="flex flex-1 flex-col gap-[0.5em] px-[1.4em] pb-[0.8em]">
+      <div className="text-center">
+        <p className="eyebrow !text-[0.7em]">Familienrunde · Spiel 3</p>
+        <p className="font-display text-[1.9em] font-extrabold leading-none tracking-tight text-gold">Das grosse Quiz: Ratet mit!</p>
+      </div>
+      <ol className="mx-auto grid w-full max-w-[94%] flex-1 grid-cols-2 content-center gap-x-[1.2em] gap-y-[0.45em] text-[0.8em]">
+        {questions.map((q, i) => (
+          <li key={i} className="flex items-baseline gap-[0.5em] rounded-[0.4em] bg-cream/8 px-[0.6em] py-[0.35em]">
+            <span className="font-display tabular font-extrabold text-gold">{i + 1}.</span>
+            <span className="font-semibold leading-snug">{q}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-center text-[0.75em] opacity-75">Die Fragen stehen auch auf euren Handys unter «Meine Familie».</p>
     </main>
   );
 }

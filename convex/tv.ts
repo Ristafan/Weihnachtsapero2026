@@ -2,7 +2,7 @@ import { query } from "./_generated/server";
 import { finaleStages, podium } from "./lib/finale";
 import { getGame, listFamilies } from "./lib/game";
 import { photoUrlOf } from "./lib/photos";
-import { quizAnswers } from "./lib/quiz";
+import { QUIZ_QUESTIONS, quizAnswers, quizOpen } from "./lib/quiz";
 import { rank } from "./lib/ranking";
 
 const FEED_LINES = 5;
@@ -102,9 +102,13 @@ export const state = query({
       quiz = { step, total: all.length, question: a.question, winners: a.winners, detail: a.aboutPoints ? null : a.detail, at: a.at ?? null };
     }
 
+    // FR-44a: after games 1 and 2, the questions (no answers) so families can guess.
+    const quizQuestions = quizOpen(game) && !quiz ? QUIZ_QUESTIONS.map((q) => q.question) : null;
+
     return {
       phase,
       quiz,
+      quizQuestions,
       countdownEndsAt: game?.countdownEndsAt ?? null,
       hat: holder
         ? {

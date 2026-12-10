@@ -207,13 +207,35 @@ describe("phases (FR-42–45, acceptance 13, 14)", () => {
     expect(await submit(1, entries.slice(1))).toEqual({ ok: false, reason: "invalid_results" });
     // Three games; the quiz (game 3) needs games 1 and 2.
     expect(await submit(3)).toEqual({ ok: false, reason: "games_missing" });
-    expect(await submit(1)).toEqual({ ok: true, finished: false });
+    const finish = () => s.t.mutation(api.game.finish, { adminToken: s.adminToken });
+    const quizFor = (token: string) => s.t.query(api.quiz.forPlayer, { sessionToken: token });
+    expect(await submit(1)).toEqual({ ok: true });
     expect((await s.game()).phase).toBe("FAMILIENRUNDE"); // the countdown ended early
     expect((await s.encounter(open)).state).toBe("ABORTED");
-    expect(await submit(2)).toEqual({ ok: true, finished: false });
-    expect(await submit(3)).toEqual({ ok: true, finished: true });
+    // FR-44a: no questions yet after game 1.
+    expect(await quizFor(s.a1.token)).toBeNull();
+    expect((await s.t.query(api.tv.state, {})).quizQuestions).toBeNull();
+
+    expect(await submit(2)).toEqual({ ok: true });
+    // After games 1 and 2: the ten questions on TV and phones, no answers.
+    const phone = (await quizFor(s.a1.token))!;
+    expect(phone.questions).toHaveLength(10);
+    expect(phone.questions.every((q) => q.answer === null)).toBe(true);
+    expect((await s.t.query(api.tv.state, {})).quizQuestions).toHaveLength(10);
+    // Revealing question 1 on the TV shows its answer on the phones too; the TV list gives way to the reveal.
+    await s.t.mutation(api.quiz.step, { adminToken: s.adminToken, to: "next" });
+    expect((await quizFor(s.a1.token))!.questions.map((q) => q.answer !== null)).toEqual([true, ...Array(9).fill(false)]);
+    expect((await s.t.query(api.tv.state, {})).quizQuestions).toBeNull();
+
+    // Game 3 is entered and correctable like the others; it doesn't end the game.
+    expect(await finish()).toEqual({ ok: false, reason: "games_missing" });
+    expect(await submit(3, entries.map((e) => ({ ...e, points: 0 })))).toEqual({ ok: true });
+    expect(await submit(3)).toEqual({ ok: true });
+    expect((await s.game()).phase).toBe("FAMILIENRUNDE");
+    expect(await finish()).toEqual({ ok: true });
 
     expect((await s.game()).phase).toBe("FINISHED");
+    expect(await quizFor(s.a1.token)).toBeNull();
     expect((await s.families()).map((f) => f.points)).toEqual(table.map((p) => 3 * p));
     expect((await s.feed()).some((f) => f.type === "familienrunde_result")).toBe(true);
 

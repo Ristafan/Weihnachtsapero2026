@@ -50,6 +50,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
     lobbyFamilies: null,
     finale: null,
     quiz: null,
+    quizQuestions: null,
   };
   if (screen === "lobby") {
     return {
@@ -77,6 +78,24 @@ function makeState(screen: string, shift: number, step: number): TvState {
         familiesLastToFirst: [...families].reverse().map((f, i) => ({ ...f, place: 4 - i, points: [4, 19, 31, 46][i] })),
         podium,
       },
+    } as TvState;
+  }
+  if (screen === "questions") {
+    return {
+      ...base,
+      phase: "FAMILIENRUNDE",
+      quizQuestions: [
+        "Welche Familie hat die beste Siegquote in Duellen?",
+        "Welche Familie hat in Duellen am meisten Punkte verloren?",
+        "Welche Familie hat am meisten Duelle gestartet?",
+        "Welche Familie hat am meisten grüne Päckli gesammelt?",
+        "Welche Familie hat mit grünen Päckli am meisten Punkte geholt?",
+        "Welche Familie hatte insgesamt am meisten Begegnungen?",
+        "Welche Familie hatte am wenigsten Begegnungen?",
+        "Welche Familie wurde am häufigsten herausgefordert?",
+        "Welche zwei Familien haben am häufigsten gegeneinander gespielt?",
+        "Welche zwei Familien hatten den allerersten Eintrag im Fernseher-Feed?",
+      ],
     } as TvState;
   }
   if (screen === "quiz") {

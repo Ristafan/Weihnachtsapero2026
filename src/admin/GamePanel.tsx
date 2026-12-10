@@ -126,7 +126,7 @@ const tablePoints = (table: number[], place: number) => table[place - 1] ?? 0;
 const GAMES = [1, 2, 3] as const;
 const GAME_TITLE: Record<number, string> = { 1: "Spiel 1", 2: "Spiel 2", 3: "Spiel 3 · Quiz" };
 
-/** FR-44: three games, each entered on its own; game 3 (quiz, FR-44a) ends the game. */
+/** FR-44: three games, each entered on its own and correctable; then "Spiel beenden". Game 3 is the quiz (FR-44a). */
 function FamilienrundeResults({ adminToken }: { adminToken: string }) {
   const data = useQuery(api.admin.families, { adminToken });
   const [chosen, setChosen] = useState<number | null>(null);
@@ -151,8 +151,9 @@ function FamilienrundeResults({ adminToken }: { adminToken: string }) {
           </button>
         ))}
       </div>
-      {current === 3 && <QuizPanel adminToken={adminToken} />}
+      {current === 3 && done.has(1) && done.has(2) && <QuizPanel adminToken={adminToken} />}
       <GameResult key={current} adminToken={adminToken} data={data} game={current} ready={current !== 3 || (done.has(1) && done.has(2))} />
+      {GAMES.every((g) => done.has(g)) && <FinishGame adminToken={adminToken} />}
     </div>
   );
 }
@@ -176,16 +177,14 @@ function GameResult({ adminToken, data, game, ready }: { adminToken: string; dat
               </li>
             ))}
         </ul>
-        {game !== 3 && (
-          <button onClick={() => setEditing(true)} className="min-h-12 self-start rounded-xl border-2 border-cream/40 px-4 font-bold">
-            Korrigieren
-          </button>
-        )}
+        <button onClick={() => setEditing(true)} className="min-h-12 self-start rounded-xl border-2 border-cream/40 px-4 font-bold">
+          Korrigieren
+        </button>
       </div>
     );
   }
   if (!ready) {
-    return <p className="text-lg">Trage zuerst Spiel 1 und Spiel 2 ein. Mit Spiel 3 endet das Spiel.</p>;
+    return <p className="text-lg">Trage zuerst Spiel 1 und Spiel 2 ein. Danach sehen alle die zehn Quizfragen, auf dem Fernseher und auf dem Handy.</p>;
   }
   return <ResultsForm adminToken={adminToken} data={data} game={game} saved={saved?.entries} onDone={() => setEditing(false)} />;
 }
@@ -211,7 +210,6 @@ function ResultsForm(props: {
   );
   const count = data.families.length;
   const nameOf = new Map(data.families.map((f) => [f.familyId, f]));
-  const isFinal = game === 3;
 
   const setPlace = (familyId: Id<"families">, place: number) =>
     setRows((rs) => rs.map((r) => (r.familyId === familyId ? { ...r, place, points: String(tablePoints(data.familienrundeTable, place)) } : r)));
@@ -252,7 +250,7 @@ function ResultsForm(props: {
       })}
       {error && <p role="alert">{error}</p>}
       <Button disabled={!valid} onClick={() => setConfirming(true)}>
-        {isFinal ? "Ergebnis bestätigen und Spiel beenden" : `Ergebnis ${GAME_TITLE[game]} speichern`}
+        Ergebnis {GAME_TITLE[game]} speichern
       </Button>
       {props.saved && (
         <Button variant="ghost" onClick={props.onDone}>
@@ -261,8 +259,8 @@ function ResultsForm(props: {
       )}
       {confirming && (
         <ConfirmDialog
-          title={isFinal ? "Ergebnis eintragen und Spiel beenden?" : `Ergebnis ${GAME_TITLE[game]} eintragen?`}
-          confirmLabel={isFinal ? "Ja, Spiel beenden" : "Ja, eintragen"}
+          title={`Ergebnis ${GAME_TITLE[game]} eintragen?`}
+          confirmLabel="Ja, eintragen"
           pending={pending}
           onConfirm={async () => {
             const result = await run(() =>
@@ -287,11 +285,35 @@ function ResultsForm(props: {
               ))}
           </ul>
           {props.saved && <p className="text-xl">Nur die Differenz zum alten Ergebnis wird gebucht.</p>}
-          <p className="text-xl">
-            {isFinal
-              ? "Laufende Herausforderungen werden abgebrochen. Danach zeigt der Fernseher die Punkte."
-              : "Laufende Herausforderungen werden abgebrochen."}
-          </p>
+          <p className="text-xl">Laufende Herausforderungen werden abgebrochen. Du kannst das Ergebnis später noch korrigieren.</p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+/** FR-44: after all three games: end the game, then the finale reveal starts. */
+function FinishGame({ adminToken }: { adminToken: string }) {
+  const finish = useMutation(api.game.finish);
+  const { run, pending, error } = useRun();
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="flex flex-col gap-2 border-t border-cream/20 pt-3">
+      <p className="text-lg">Alle drei Spiele sind eingetragen.</p>
+      {error && <p role="alert">{error}</p>}
+      <Button onClick={() => setConfirming(true)}>Spiel beenden und Finale starten</Button>
+      {confirming && (
+        <ConfirmDialog
+          title="Spiel beenden?"
+          confirmLabel="Ja, Spiel beenden"
+          pending={pending}
+          onConfirm={async () => {
+            await run(() => finish({ adminToken }));
+            setConfirming(false);
+          }}
+          onCancel={() => setConfirming(false)}
+        >
+          <p className="text-xl">Danach lassen sich die Ergebnisse nicht mehr korrigieren. Der Fernseher zeigt die Punkte und das Finale beginnt.</p>
         </ConfirmDialog>
       )}
     </div>
@@ -311,6 +333,7 @@ function QuizPanel({ adminToken }: { adminToken: string }) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-gold/50 p-3">
       <h4 className="text-lg font-bold">Quiz: Auflösung</h4>
+      <p className="text-base">Fernseher und Handys zeigen die zehn Fragen, damit die Familien raten können. Mit «Frage 1 zeigen» beginnt die Auflösung.</p>
       <p className="text-base opacity-80">Live aus den Spieldaten. Gezählt werden gespielte Begegnungen (abgeschlossen, nicht annulliert).</p>
       <ol className="flex flex-col gap-3">
         {quiz.answers.map((a, i) => (
