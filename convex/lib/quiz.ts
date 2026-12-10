@@ -28,6 +28,29 @@ export type QuizAnswer = {
   at?: number;
 };
 
+/** FR-44a: the ten questions, in order. Shown before the answers so families can guess. */
+export const QUIZ_QUESTIONS = [
+  { key: "duel_win_rate", question: "Welche Familie hat die beste Siegquote in Duellen?" },
+  { key: "duel_points_lost", question: "Welche Familie hat in Duellen am meisten Punkte verloren?" },
+  { key: "duels_started", question: "Welche Familie hat am meisten Duelle gestartet?" },
+  { key: "green_collected", question: "Welche Familie hat am meisten grüne Päckli gesammelt?" },
+  { key: "green_points", question: "Welche Familie hat mit grünen Päckli am meisten Punkte geholt?" },
+  { key: "most_encounters", question: "Welche Familie hatte insgesamt am meisten Begegnungen?" },
+  { key: "fewest_encounters", question: "Welche Familie hatte am wenigsten Begegnungen?" },
+  { key: "most_challenged", question: "Welche Familie wurde am häufigsten herausgefordert?" },
+  { key: "top_pair", question: "Welche zwei Familien haben am häufigsten gegeneinander gespielt?" },
+  { key: "first_feed", question: "Welche zwei Familien hatten den allerersten Eintrag im Fernseher-Feed?" },
+] as const;
+
+/** FR-44a: the questions are out (TV + phones) once games 1 and 2 of the Familienrunde are entered. */
+export function quizOpen(game: Pick<Doc<"game">, "phase" | "familienrundeResults"> | null): boolean {
+  if (game?.phase !== "FAMILIENRUNDE") return false;
+  const done = new Set((game.familienrundeResults ?? []).map((r) => r.game));
+  return done.has(1) && done.has(2);
+}
+
+const QUESTION = Object.fromEntries(QUIZ_QUESTIONS.map((q) => [q.key, q.question])) as Record<string, string>;
+
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 
 export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
@@ -72,7 +95,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const one = top.winners[0]?.[0];
     answers.push({
       key: "duel_win_rate",
-      question: "Welche Familie hat die beste Siegquote in Duellen?",
+      question: QUESTION.duel_win_rate,
       winners: top.winners,
       detail: one ? `${won.get(one.familyId)} von ${playedDuels.get(one.familyId)} Duellen gewonnen (${pct(top.value)})` : "Es gab keine Duelle.",
       aboutPoints: false,
@@ -90,7 +113,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const top = best(lost, { zeroIsNobody: true });
     answers.push({
       key: "duel_points_lost",
-      question: "Welche Familie hat in Duellen am meisten Punkte verloren?",
+      question: QUESTION.duel_points_lost,
       winners: top.winners,
       detail: top.winners.length ? `${top.value} Punkte verloren` : "Niemand hat in Duellen Punkte verloren.",
       aboutPoints: true,
@@ -105,7 +128,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const top = best(started, { zeroIsNobody: true });
     answers.push({
       key: "duels_started",
-      question: "Welche Familie hat am meisten Duelle gestartet?",
+      question: QUESTION.duels_started,
       winners: top.winners,
       detail: top.winners.length ? `${top.value} Duelle gestartet` : "Es gab keine Duelle.",
       aboutPoints: false,
@@ -126,7 +149,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const topCount = best(collected, { zeroIsNobody: true });
     answers.push({
       key: "green_collected",
-      question: "Welche Familie hat am meisten grüne Päckli gesammelt?",
+      question: QUESTION.green_collected,
       winners: topCount.winners,
       detail: topCount.winners.length ? `${topCount.value} grüne Päckli geschafft` : "Noch kein grünes Päckli geschafft.",
       aboutPoints: false,
@@ -135,7 +158,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const topPoints = best(points, { zeroIsNobody: true });
     answers.push({
       key: "green_points",
-      question: "Welche Familie hat mit grünen Päckli am meisten Punkte geholt?",
+      question: QUESTION.green_points,
       winners: topPoints.winners,
       detail: topPoints.winners.length ? `${topPoints.value} Punkte` : "Noch keine Punkte mit grünen Päckli.",
       aboutPoints: true,
@@ -153,7 +176,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const most = best(count, { zeroIsNobody: true });
     answers.push({
       key: "most_encounters",
-      question: "Welche Familie hatte insgesamt am meisten Begegnungen?",
+      question: QUESTION.most_encounters,
       winners: most.winners,
       detail: most.winners.length ? `${most.value} Begegnungen` : "Es gab noch keine Begegnungen.",
       aboutPoints: false,
@@ -162,7 +185,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const fewest = best(count, { lowest: true });
     answers.push({
       key: "fewest_encounters",
-      question: "Welche Familie hatte am wenigsten Begegnungen?",
+      question: QUESTION.fewest_encounters,
       winners: fewest.winners,
       detail: `${fewest.value} ${fewest.value === 1 ? "Begegnung" : "Begegnungen"}`,
       aboutPoints: false,
@@ -177,7 +200,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const top = best(challenged, { zeroIsNobody: true });
     answers.push({
       key: "most_challenged",
-      question: "Welche Familie wurde am häufigsten herausgefordert?",
+      question: QUESTION.most_challenged,
       winners: top.winners,
       detail: top.winners.length ? `${top.value}-mal herausgefordert` : "Es gab noch keine Begegnungen.",
       aboutPoints: false,
@@ -198,7 +221,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     const top = max > 0 ? known.filter((p) => p.n === max) : [];
     answers.push({
       key: "top_pair",
-      question: "Welche zwei Familien haben am häufigsten gegeneinander gespielt?",
+      question: QUESTION.top_pair,
       winners: top.map((p) => p.ids.map((id) => fam.get(id)!)),
       detail: top.length ? `${max}-mal gegeneinander` : "Es gab noch keine Begegnungen.",
       aboutPoints: false,
@@ -221,7 +244,7 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     }
     answers.push({
       key: "first_feed",
-      question: "Welche zwei Familien hatten den allerersten Eintrag im Fernseher-Feed?",
+      question: QUESTION.first_feed,
       winners: first ? [first.familyIds.filter((id) => fam.has(id)).map((id) => fam.get(id)!)] : [],
       detail: first ? `«${first.text}»` : "Noch kein Eintrag.",
       // The text was on the TV feed during the game already.

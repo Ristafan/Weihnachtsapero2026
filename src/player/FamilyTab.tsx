@@ -12,6 +12,7 @@ import { PencilIcon } from "../ui/Icons";
 import { Sheet } from "../ui/Overlay";
 import { Notice, Section } from "../ui/Section";
 import { FamilyFeed, type FeedItem } from "./FamilyChat";
+import { QuizCard } from "./QuizCard";
 import type { Me } from "./PlayerApp";
 
 /** FR-19/20/21: own family hero, family photo, family chat, rename, Tschüss. */
@@ -49,6 +50,9 @@ export function FamilyTab({ sessionToken, me, previewFeed }: { sessionToken: str
           </div>
         </FamilyBlock>
       )}
+
+      {/* FR-44a: quiz questions during the last Familienrunde game. */}
+      {!previewFeed && <QuizCard sessionToken={sessionToken} />}
 
       {me.isLeader && me.status === "active" && (
         // FR-36a: the leader sees it on their own page.
