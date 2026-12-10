@@ -40,6 +40,23 @@ describe("profile photos (FR-57)", () => {
     expect(await s.t.mutation(api.photos.removeMine, { sessionToken: s.a1.token })).toEqual({ ok: false, reason: "already_done" });
   });
 
+  test("cutouts (FR-57a) are marked with #cutout; a later round photo isn't", async () => {
+    const s = await withPlayers();
+    const photoUrl = async () => (await s.t.query(api.players.me, { sessionToken: s.a1.token }))!.photoUrl!;
+
+    await s.t.mutation(api.photos.setMine, { sessionToken: s.a1.token, storageId: await s.upload("image/png"), cutout: true });
+    expect(await photoUrl()).toMatch(/#cutout$/);
+    expect((await s.player(s.a1.id)).photoCutout).toBe(true);
+
+    await s.t.mutation(api.photos.setMine, { sessionToken: s.a1.token, storageId: await s.upload() });
+    expect(await photoUrl()).not.toMatch(/#cutout/);
+
+    await s.t.mutation(api.photos.adminSet, { adminToken: s.adminToken, playerId: s.a1.id, storageId: await s.upload("image/png"), cutout: true });
+    expect(await photoUrl()).toMatch(/#cutout$/);
+    await s.t.mutation(api.photos.removeMine, { sessionToken: s.a1.token });
+    expect((await s.player(s.a1.id)).photoCutout).toBeUndefined();
+  });
+
   test("non-images and oversized files are refused and deleted", async () => {
     const s = await withPlayers();
     const pdf = await s.upload("application/pdf");

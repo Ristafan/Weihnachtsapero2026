@@ -18,11 +18,11 @@ export const generateUploadUrl = mutation({
 
 /** Player: use the uploaded image as the own photo (replaces an old one). */
 export const setMine = mutation({
-  args: { sessionToken: v.string(), storageId: v.id("_storage") },
+  args: { sessionToken: v.string(), storageId: v.id("_storage"), cutout: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const me = await requirePlayer(ctx, args.sessionToken);
     if (!(await acceptUpload(ctx, args.storageId))) return { ok: false as const, reason: "photo_invalid" as const };
-    await replacePhoto(ctx, me, args.storageId);
+    await replacePhoto(ctx, me, args.storageId, args.cutout);
     return { ok: true as const };
   },
 });
@@ -49,7 +49,7 @@ export const adminGenerateUploadUrl = mutation({
 
 /** Admin: set or replace a player's photo. */
 export const adminSet = mutation({
-  args: { adminToken: v.string(), playerId: v.id("players"), storageId: v.id("_storage") },
+  args: { adminToken: v.string(), playerId: v.id("players"), storageId: v.id("_storage"), cutout: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
     const player = await ctx.db.get("players", args.playerId);
@@ -58,7 +58,7 @@ export const adminSet = mutation({
       return { ok: false as const, reason: "target_unknown" as const };
     }
     if (!(await acceptUpload(ctx, args.storageId))) return { ok: false as const, reason: "photo_invalid" as const };
-    await replacePhoto(ctx, player, args.storageId);
+    await replacePhoto(ctx, player, args.storageId, args.cutout);
     return { ok: true as const };
   },
 });

@@ -228,7 +228,8 @@ export function SantaHat() {
 /**
  * Full character: animal head on a sweater body. `bust` crops to head and
  * shoulders (chat, lists). Size is the rendered width in px. With a
- * `photoUrl` (FR-57) the head is the player's round photo instead of the animal.
+ * `photoUrl` (FR-57) the head is the player's photo instead of the animal: a
+ * free-standing head for cutouts (URL ends in `#cutout`, FR-57a), else round.
  */
 export function Animal(props: {
   seed: string;
@@ -246,6 +247,33 @@ export function Animal(props: {
   const tilt = photoUrl ? 0 : (hashSeed(seed + "t") % 11) - 5; // −5° … +5°
   const viewBox = bust ? "4 -4 52 62" : "0 -4 60 82";
   const height = bust ? (size * 62) / 52 : (size * 82) / 60;
+
+  if (photoUrl?.endsWith("#cutout")) {
+    // FR-57a: transparent head cutout. The face centre sits where the animal's
+    // head is (30, 31) and is about as wide (see faceCutout.ts: face = side / 1.8,
+    // centre at 66 % height); the collar covers the faded neck.
+    return (
+      <svg
+        viewBox={viewBox}
+        width={size}
+        height={height}
+        className={props.className}
+        role={props.title ? "img" : undefined}
+        aria-label={props.title}
+        aria-hidden={props.title ? undefined : true}
+      >
+        <path d="M10 78 C10 58 17 48 30 48 C43 48 50 58 50 78 Z" fill={sweater} />
+        <path d="M12.5 66 H47.5 V70 H12.6 Z" fill={shade(sweater)} opacity="0.55" />
+        <image href={photoUrl} x="4" y="-3.3" width="52" height="52" />
+        <path d="M22 49.5 Q30 55 38 49.5" stroke={shade(sweater, 0.35)} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        {hat && (
+          <g transform="translate(0 -5)">
+            <SantaHat />
+          </g>
+        )}
+      </svg>
+    );
+  }
 
   if (photoUrl) {
     return (

@@ -230,6 +230,9 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
 - **FR-57 Optional profile photo.** Every player is shown as an animal character in a sweater of the family color. A player may upload a photo of themselves, which replaces the animal's head everywhere (family photo, chat, challenge list, request screens, TV). Entry points: after registration ("Foto hinzufügen – freiwillig") and at any time by tapping the own character in the top bar. The player can replace or remove the photo; the admin can upload, replace or remove any player's photo (also for moderation).
   - The phone crops the image to a centered square and scales it to 320×320 JPEG before uploading; the server accepts only JPEG/PNG/WebP up to 400 KB.
   - The upload screen says that everyone at the party and the TV see the photo, and that it is deleted after the event.
+- **FR-57a Head cutout (added 10 Dec 2026).** If the phone finds a face in the chosen photo, it cuts out the head (face and hair) with a transparent background and frames it so the face sits where the animal's head is, about as large. The head then sits directly on the sweater, without a round frame. If no face is found or the phone can't run the detection, the round photo (FR-57) is used.
+  - Runs on the phone with two small MediaPipe models (face detector + selfie segmenter), self-hosted under `/mediapipe` and loaded only when a photo is picked. No photo leaves the phone before the upload.
+  - The result is a 320×320 PNG; the player record notes that it is a cutout.
   - Replacing or removing a photo, deleting a player and resetting the game delete the stored files. The JSON export contains only file references, not the images.
 ## 6. Päckli pool (data format)
  

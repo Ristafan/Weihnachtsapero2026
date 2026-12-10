@@ -59,6 +59,7 @@ export default defineSchema({
     points: v.number(),
     openEncounterId: v.optional(v.id("encounters")), // busy flag (FR-30)
     photoId: v.optional(v.id("_storage")), // optional profile photo (FR-57), replaces the animal's head
+    photoCutout: v.optional(v.boolean()), // FR-57a: the photo is a transparent head cutout, not a square
   })
     .index("by_nameLower", ["nameLower"])
     .index("by_cardToken", ["cardToken"])

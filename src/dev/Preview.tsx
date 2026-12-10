@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnalyticsView, type AnalyticsData } from "../admin/AnalyticsPanel";
 import { Confirmation } from "../entry/Confirmation";
+import { CutoutPreview } from "./CutoutPreview";
 import { SAMPLE_PHOTO } from "./samplePhoto";
 import { ChallengeView, type ChallengeList } from "../player/ChallengeTab";
 import { FamilyTab } from "../player/FamilyTab";
@@ -191,6 +192,8 @@ export function Preview() {
   const screen = params.get("s") ?? "family";
   const height = Number(params.get("h") ?? 844);
   const [tab, setTab] = useState<Tab>(screen === "challenge" ? "challenge" : "family");
+
+  if (screen === "cutout") return <CutoutPreview src={params.get("img") ?? "/__testface.jpg"} />;
 
   if (screen === "analytics") {
     return (
