@@ -1,4 +1,5 @@
 import { query } from "./_generated/server";
+import { finaleStages, podium } from "./lib/finale";
 import { getGame, listFamilies } from "./lib/game";
 import { photoUrlOf } from "./lib/photos";
 import { rank } from "./lib/ranking";
@@ -54,14 +55,25 @@ export const state = query({
 
     const holder = game?.hatHolderId ? active.find((p) => p._id === game.hatHolderId) : undefined;
 
-    // Finale reveal (FR-45): step 1..F = families from last to first, F+1 = winner, F+2 = Danke.
+    // Finale reveal (FR-45), see lib/finale.ts for the sequence.
     let finale = null;
     if (showPoints) {
-      const winner = ranked[0] ?? null;
+      const top = podium(active);
+      const stages = finaleStages(familyRanking.length, top.map((p) => p.place));
+      const step = Math.min(game?.finaleStep ?? 0, stages.length - 1);
       finale = {
-        step: game?.finaleStep ?? 0,
+        step,
+        lastStep: stages.length - 1,
+        stage: stages[step],
         familiesLastToFirst: [...familyRanking].reverse(),
-        winners: winner ? ranked.filter((p) => p.points === winner.points).map((p) => ({ playerId: p._id, name: p.name, points: p.points, colorKey: colorOf.get(p.familyId) ?? "blau", photoUrl: photo.get(p._id) ?? null })) : [],
+        podium: top.map((p) => ({
+          playerId: p._id,
+          name: p.name,
+          place: p.place,
+          points: p.points,
+          colorKey: colorOf.get(p.familyId) ?? "blau",
+          photoUrl: photo.get(p._id) ?? null,
+        })),
       };
     }
 

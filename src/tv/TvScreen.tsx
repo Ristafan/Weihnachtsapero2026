@@ -7,6 +7,7 @@ import { familyColor, familyLabel } from "../lib/format";
 import { Animal } from "../ui/Animal";
 import { FamilyPhoto } from "../ui/FamilyPhoto";
 import { HatIcon } from "../ui/HatIcon";
+import type { AnalyticsData } from "../admin/AnalyticsPanel";
 import { FinaleReveal } from "./FinaleReveal";
 import { useFlip } from "./useFlip";
 
@@ -22,19 +23,20 @@ export function TvScreen() {
   useClockSync();
   useWakeLock();
   const state = useQuery(api.tv.state);
+  const analytics = useQuery(api.analytics.tv, state?.finale?.stage.kind === "analytics" ? {} : "skip");
   const now = useServerNow(500);
-  return <TvView state={state} now={now} />;
+  return <TvView state={state} now={now} analytics={analytics} />;
 }
 
 /** Presentational, so the dev preview can render it with sample data. */
-export function TvView({ state, now }: { state: TvState | undefined; now: number }) {
+export function TvView({ state, now, analytics }: { state: TvState | undefined; now: number; analytics?: AnalyticsData | null }) {
   return (
     <div className="bg-app flex h-dvh w-full flex-col overflow-hidden text-cream" style={{ fontSize: "clamp(32px, 3.3vh, 72px)" }}>
       <FullscreenHint />
       {!state ? (
         <p className="m-auto">Verbindung wird hergestellt …</p>
       ) : state.phase === "FINISHED" && state.finale ? (
-        <FinaleReveal finale={state.finale} />
+        <FinaleReveal finale={state.finale} analytics={analytics} />
       ) : (
         <>
           <Header state={state} now={now} />

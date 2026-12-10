@@ -1,9 +1,12 @@
 // DEV ONLY: the TV with sample data. /__preview/tv?s=board|lobby|countdown|finale&step=n
+// (finale steps with 4 families: 0 intro, 1–3 families, 4–6 podium, 7 Danke, 8 analytics)
 // On the board, the ranking reshuffles every few seconds to show the FLIP animation.
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
+import { finaleStages } from "../../convex/lib/finale";
 import { TvView, type TvState } from "../tv/TvScreen";
+import { sampleAnalytics } from "./Preview";
 import { SAMPLE_PHOTO } from "./samplePhoto";
 
 const id = (s: string) => s as never;
@@ -60,13 +63,18 @@ function makeState(screen: string, shift: number, step: number): TvState {
     } as TvState;
   }
   if (screen === "finale") {
+    const podium = players.slice(0, 3).map((p, i) => ({ ...p, place: i + 1, points: [23, 19, 15][i] }));
+    const stages = finaleStages(families.length, podium.map((p) => p.place));
+    const at = Math.min(step, stages.length - 1);
     return {
       ...base,
       phase: "FINISHED",
       finale: {
-        step,
+        step: at,
+        lastStep: stages.length - 1,
+        stage: stages[at],
         familiesLastToFirst: [...families].reverse().map((f, i) => ({ ...f, place: 4 - i, points: [4, 19, 31, 46][i] })),
-        winners: [{ playerId: players[0].playerId, name: "Corinne", points: 23, colorKey: "pink", photoUrl: SAMPLE_PHOTO }],
+        podium,
       },
     } as TvState;
   }
@@ -91,5 +99,5 @@ export function TvPreview() {
     };
   }, [animate]);
 
-  return <TvView state={makeState(screen, shift, step)} now={clock} />;
+  return <TvView state={makeState(screen, shift, step)} now={clock} analytics={sampleAnalytics()} />;
 }

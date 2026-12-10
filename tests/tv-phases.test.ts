@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
+import { finaleStages } from "../convex/lib/finale";
 import { rank } from "../convex/lib/ranking";
 import { setup } from "./helpers";
 
@@ -61,7 +62,11 @@ describe("TV (FR-37, acceptance 16, 17)", () => {
     await s.setPhase("FINISHED");
     const after = await s.t.query(api.tv.state, {});
     expect(after.familyRanking[0]).toMatchObject({ points: expect.any(Number) });
-    expect(after.finale?.winners.map((w) => w.name)).toEqual(["A1", "B1"]);
+    // Podium: only players with points; A1 and B1 share 1st place.
+    expect(after.finale?.podium.map((p) => [p.place, p.name])).toEqual([
+      [1, "A1"],
+      [1, "B1"],
+    ]);
   });
 
   test("acceptance 16: hidden feed lines disappear; only the last 5 are shown", async () => {
@@ -211,17 +216,50 @@ describe("phases (FR-42–45, acceptance 13, 14)", () => {
 
     const tv = await s.t.query(api.tv.state, {});
     expect(tv.finale!.familiesLastToFirst.map((f) => f.points)).toEqual([0, 10, 20, 30]);
-    for (let i = 1; i <= 6; i++) {
+    // Nobody has personal points (the encounter was aborted): no podium steps.
+    // intro, 4th, 3rd, 2nd + 1st, Danke, analytics → steps 0..5.
+    expect(tv.finale!.lastStep).toBe(5);
+    for (let i = 1; i <= 5; i++) {
       expect(await s.t.mutation(api.game.finaleStep, { adminToken: s.adminToken, direction: "next" })).toMatchObject({ step: i });
     }
-    // Clamped at F + 2.
-    expect(await s.t.mutation(api.game.finaleStep, { adminToken: s.adminToken, direction: "next" })).toMatchObject({ step: 6 });
-    expect(await s.t.mutation(api.game.finaleStep, { adminToken: s.adminToken, direction: "back" })).toMatchObject({ step: 5 });
+    expect((await s.t.query(api.tv.state, {})).finale!.stage).toEqual({ kind: "analytics" });
+    expect((await s.t.query(api.analytics.tv, {}))!.families).toHaveLength(4);
+    // Clamped at the last step.
+    expect(await s.t.mutation(api.game.finaleStep, { adminToken: s.adminToken, direction: "next" })).toMatchObject({ step: 5 });
+    expect(await s.t.mutation(api.game.finaleStep, { adminToken: s.adminToken, direction: "back" })).toMatchObject({ step: 4 });
 
     // Registration is closed now.
     expect(await s.t.mutation(api.encounters.greenResult, { sessionToken: s.a1.token, encounterId: open, success: true })).toMatchObject({
       ok: false,
     });
+  });
+
+  test("FR-45 sequence: 2nd and 1st family together; podium 3rd, 2nd, 1st one by one; analytics last", async () => {
+    expect(finaleStages(4, [1, 2, 3])).toEqual([
+      { kind: "intro" },
+      { kind: "families", revealed: 1 },
+      { kind: "families", revealed: 2 },
+      { kind: "families", revealed: 4 },
+      { kind: "players", fromPlace: 3 },
+      { kind: "players", fromPlace: 2 },
+      { kind: "players", fromPlace: 1 },
+      { kind: "thanks" },
+      { kind: "analytics" },
+    ]);
+    // Ties share a step; two families come out together.
+    expect(finaleStages(2, [1, 1, 3]).map((s) => ("revealed" in s ? s.revealed : "fromPlace" in s ? `p${s.fromPlace}` : s.kind))).toEqual([
+      "intro",
+      2,
+      "p3",
+      "p1",
+      "thanks",
+      "analytics",
+    ]);
+  });
+
+  test("the analytics reach the TV only once the game is finished", async () => {
+    const s = await running();
+    expect(await s.t.query(api.analytics.tv, {})).toBeNull();
   });
 
   test("phase changes are admin-only and in order", async () => {

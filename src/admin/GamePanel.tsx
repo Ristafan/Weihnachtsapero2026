@@ -218,13 +218,19 @@ function Finale({ adminToken }: { adminToken: string }) {
   const tv = useQuery(api.tv.state);
   const { run, pending, error } = useRun();
   const current = tv?.finale?.step ?? 0;
+  const last = tv?.finale?.lastStep ?? 0;
+  const stage = tv?.finale?.stage;
   const families = tv?.finale?.familiesLastToFirst ?? [];
-  const last = families.length + 2;
 
   let label = "Noch nichts aufgedeckt";
-  if (current >= 1 && current <= families.length) label = `Familie ${current} von ${families.length} aufgedeckt (${familyLabel(families[current - 1].name)})`;
-  else if (current === families.length + 1) label = "Einzelsieger aufgedeckt";
-  else if (current === last) label = "Danke-Bildschirm";
+  if (stage?.kind === "families") {
+    label =
+      stage.revealed === families.length
+        ? "Platz 2 und 1 der Familien aufgedeckt"
+        : `Familie auf Platz ${families[stage.revealed - 1]?.place ?? "?"} aufgedeckt (${familyLabel(families[stage.revealed - 1]?.name ?? "")})`;
+  } else if (stage?.kind === "players") label = `Spieler: Platz ${stage.fromPlace} aufgedeckt`;
+  else if (stage?.kind === "thanks") label = "Danke-Bildschirm";
+  else if (stage?.kind === "analytics") label = "Analytik (letzter Bildschirm)";
 
   return (
     <div className="flex flex-col gap-3">

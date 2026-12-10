@@ -22,6 +22,7 @@ import type * as lib_cards from "../lib/cards.js";
 import type * as lib_colors from "../lib/colors.js";
 import type * as lib_draw from "../lib/draw.js";
 import type * as lib_feed from "../lib/feed.js";
+import type * as lib_finale from "../lib/finale.js";
 import type * as lib_game from "../lib/game.js";
 import type * as lib_hat from "../lib/hat.js";
 import type * as lib_photos from "../lib/photos.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   "lib/colors": typeof lib_colors;
   "lib/draw": typeof lib_draw;
   "lib/feed": typeof lib_feed;
+  "lib/finale": typeof lib_finale;
   "lib/game": typeof lib_game;
   "lib/hat": typeof lib_hat;
   "lib/photos": typeof lib_photos;

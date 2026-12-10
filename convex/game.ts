@@ -6,6 +6,7 @@ import { requireAdmin } from "./lib/auth";
 import { ADMIN_CARD_BATCH } from "./lib/cards";
 import { FAMILY_COLORS, defaultFamilyName } from "./lib/colors";
 import { addFeed } from "./lib/feed";
+import { finaleStages, podium } from "./lib/finale";
 import { ensureGame, getGame, listFamilies } from "./lib/game";
 import { addPoints } from "./lib/points";
 
@@ -123,14 +124,19 @@ export const submitFamilienrunde = mutation({
   },
 });
 
-/** FR-45: step the finale reveal (1..F families last to first, F+1 winner, F+2 Danke). */
+/** FR-45: step the finale reveal through `finaleStages` (lib/finale.ts). */
 export const finaleStep = mutation({
   args: { adminToken: v.string(), direction: v.union(v.literal("next"), v.literal("back")) },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
     const game = await ensureGame(ctx);
     if (game.phase !== "FINISHED") return wrongPhase;
-    const last = game.familyCount + 2;
+    const active = await ctx.db
+      .query("players")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .take(1000);
+    const families = await listFamilies(ctx);
+    const last = finaleStages(families.length, podium(active).map((p) => p.place)).length - 1;
     const step = Math.min(last, Math.max(0, game.finaleStep + (args.direction === "next" ? 1 : -1)));
     await ctx.db.patch("game", game._id, { finaleStep: step });
     return { ok: true as const, step, last };

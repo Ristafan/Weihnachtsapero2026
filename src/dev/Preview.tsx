@@ -154,7 +154,7 @@ function Phone({ children, height }: { children: React.ReactNode; height: number
   );
 }
 
-function sampleAnalytics(): AnalyticsData {
+export function sampleAnalytics(): AnalyticsData {
   const start = now - 4 * 60 * min;
   const fams = [
     { familyId: id("fa"), name: "Die Elche", colorKey: "blau" },
