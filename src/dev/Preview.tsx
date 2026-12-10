@@ -6,11 +6,14 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnalyticsView, type AnalyticsData } from "../admin/AnalyticsPanel";
 import { Confirmation } from "../entry/Confirmation";
+import { CutoutPreview } from "./CutoutPreview";
 import { SAMPLE_PHOTO } from "./samplePhoto";
 import { ChallengeView, type ChallengeList } from "../player/ChallengeTab";
+import type { FeedItem } from "../player/FamilyChat";
 import { FamilyTab } from "../player/FamilyTab";
 import { ActiveEncounter } from "../player/overlays/ActiveEncounter";
 import { IncomingRequest } from "../player/overlays/IncomingRequest";
+import { NewLeader } from "../player/overlays/NewLeader";
 import { PhotoSheet } from "../player/PhotoSheet";
 import { PlayerShell, type Me, type Mine, type Tab } from "../player/PlayerApp";
 
@@ -28,6 +31,8 @@ const sampleMe: Me = {
   name: "Anna",
   photoUrl: SAMPLE_PHOTO,
   status: "active",
+  isLeader: true,
+  leaderSince: now - 2 * min,
   points: 7,
   phase: "RUNNING",
   family: { name: "Die Elche", colorKey: "blau", points: 18 },
@@ -39,7 +44,9 @@ const sampleMe: Me = {
     hasHat: i === 2,
     photoUrl: i === 0 || i === 3 ? SAMPLE_PHOTO : null,
   })),
-  feed: [
+};
+
+const sampleFeed: FeedItem[] = [
     { feedId: id("f1"), type: "game_started", text: "Das Spiel hat begonnen. Viel Spass!", createdAt: now - 52 * min, actor: null },
     {
       feedId: id("f2"),
@@ -76,8 +83,7 @@ const sampleMe: Me = {
       createdAt: now - 4 * min,
       actor: { playerId: id("p-dänu"), name: "Dänu", colorKey: "blau", isMe: false, photoUrl: null },
     },
-  ],
-};
+];
 
 const sampleList: ChallengeList = {
   phase: "RUNNING",
@@ -148,7 +154,7 @@ function Phone({ children, height }: { children: React.ReactNode; height: number
   );
 }
 
-function sampleAnalytics(): AnalyticsData {
+export function sampleAnalytics(): AnalyticsData {
   const start = now - 4 * 60 * min;
   const fams = [
     { familyId: id("fa"), name: "Die Elche", colorKey: "blau" },
@@ -192,6 +198,8 @@ export function Preview() {
   const height = Number(params.get("h") ?? 844);
   const [tab, setTab] = useState<Tab>(screen === "challenge" ? "challenge" : "family");
 
+  if (screen === "cutout") return <CutoutPreview src={params.get("img") ?? "/__testface.jpg"} />;
+
   if (screen === "analytics") {
     return (
       <div className="min-h-dvh bg-pine-deep p-4">
@@ -216,12 +224,13 @@ export function Preview() {
     <Phone height={height}>
       <PlayerShell me={sampleMe} tab={tab} onTab={setTab}>
         {tab === "family" ? (
-          <FamilyTab sessionToken="preview" me={sampleMe} />
+          <FamilyTab sessionToken="preview" me={sampleMe} previewFeed={sampleFeed} />
         ) : (
           <ChallengeView list={sampleList} onChallenge={() => undefined} />
         )}
         {screen === "incoming" && <IncomingRequest sessionToken="preview" encounter={pending} />}
         {screen === "active" && <ActiveEncounter sessionToken="preview" encounter={active} />}
+        {screen === "leader" && <NewLeader me={sampleMe} />}
         {screen === "photo" && (
           <PhotoSheet sessionToken="preview" playerId="p-anna" photoUrl={SAMPLE_PHOTO} sweater="#2F6FDB" onClose={() => undefined} />
         )}

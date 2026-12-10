@@ -19,16 +19,32 @@ export async function acceptUpload(ctx: MutationCtx, storageId: Id<"_storage">):
 }
 
 /** Sets (or clears, with `undefined`) a player's photo and deletes the previous file. */
-export async function replacePhoto(ctx: MutationCtx, player: Doc<"players">, storageId: Id<"_storage"> | undefined) {
+export async function replacePhoto(
+  ctx: MutationCtx,
+  player: Doc<"players">,
+  storageId: Id<"_storage"> | undefined,
+  cutout = false,
+) {
   if (player.photoId && player.photoId !== storageId) {
     // The file may already be gone (e.g. deleted in the dashboard); that's fine.
     if (await ctx.db.system.get("_storage", player.photoId)) await ctx.storage.delete(player.photoId);
   }
-  await ctx.db.patch("players", player._id, { photoId: storageId });
+  await ctx.db.patch("players", player._id, { photoId: storageId, photoCutout: storageId && cutout ? true : undefined });
 }
 
-/** Serving URL for a player's photo, or null. */
-export async function photoUrlOf(ctx: QueryCtx, player: Pick<Doc<"players">, "photoId"> | null | undefined): Promise<string | null> {
+/** Marks a cutout photo URL; the fragment isn't sent to the server, so the file loads as usual. */
+export const CUTOUT_FRAGMENT = "#cutout";
+
+/**
+ * Serving URL for a player's photo, or null. Cutouts (FR-57a) carry
+ * `#cutout`, so every screen draws them without a round frame, without
+ * passing an extra field through every query.
+ */
+export async function photoUrlOf(
+  ctx: QueryCtx,
+  player: Pick<Doc<"players">, "photoId" | "photoCutout"> | null | undefined,
+): Promise<string | null> {
   if (!player?.photoId) return null;
-  return await ctx.storage.getUrl(player.photoId);
+  const url = await ctx.storage.getUrl(player.photoId);
+  return url && player.photoCutout ? url + CUTOUT_FRAGMENT : url;
 }

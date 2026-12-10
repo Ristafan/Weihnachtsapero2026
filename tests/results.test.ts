@@ -278,6 +278,25 @@ describe("hat (FR-36, acceptance 12)", () => {
     expect((await s.game()).hatHolderId).toBe(s.b1.id);
     expect((await s.feed()).filter((f) => f.type === "hat_changed")).toHaveLength(2);
   });
+
+  test("FR-36a: only the leader's own view says so, with the time of the change", async () => {
+    const s = await running(greens(6, 2));
+    const view = async (token: string) => (await s.t.query(api.players.me, { sessionToken: token }))!;
+    expect((await view(s.a1.token)).isLeader).toBe(false);
+
+    const e1 = await s.play(s.a1, s.b1);
+    await s.t.mutation(api.encounters.greenResult, { sessionToken: s.a1.token, encounterId: e1, success: true });
+    const a1 = await view(s.a1.token);
+    expect(a1.isLeader).toBe(true);
+    expect(a1.leaderSince).toBe((await s.game()).hatChangedAt);
+    expect(await view(s.b1.token)).toMatchObject({ isLeader: false, leaderSince: null });
+
+    // B1 overtakes: the leader changes, with a new timestamp for the pop-up.
+    const e2 = await s.play(s.c1, s.b1);
+    await s.t.mutation(api.encounters.greenResult, { sessionToken: s.c1.token, encounterId: e2, success: true });
+    expect((await view(s.a1.token)).isLeader).toBe(false);
+    expect((await view(s.b1.token)).leaderSince).toEqual(expect.any(Number));
+  });
 });
 
 describe("phases and admin", () => {

@@ -7,6 +7,7 @@ import { familyColor, familyLabel } from "../lib/format";
 import { Animal } from "../ui/Animal";
 import { FamilyPhoto } from "../ui/FamilyPhoto";
 import { HatIcon } from "../ui/HatIcon";
+import type { AnalyticsData } from "../admin/AnalyticsPanel";
 import { FinaleReveal } from "./FinaleReveal";
 import { useFlip } from "./useFlip";
 
@@ -22,19 +23,20 @@ export function TvScreen() {
   useClockSync();
   useWakeLock();
   const state = useQuery(api.tv.state);
+  const analytics = useQuery(api.analytics.tv, state?.finale?.stage.kind === "analytics" ? {} : "skip");
   const now = useServerNow(500);
-  return <TvView state={state} now={now} />;
+  return <TvView state={state} now={now} analytics={analytics} />;
 }
 
 /** Presentational, so the dev preview can render it with sample data. */
-export function TvView({ state, now }: { state: TvState | undefined; now: number }) {
+export function TvView({ state, now, analytics }: { state: TvState | undefined; now: number; analytics?: AnalyticsData | null }) {
   return (
     <div className="bg-app flex h-dvh w-full flex-col overflow-hidden text-cream" style={{ fontSize: "clamp(32px, 3.3vh, 72px)" }}>
       <FullscreenHint />
       {!state ? (
         <p className="m-auto">Verbindung wird hergestellt …</p>
       ) : state.phase === "FINISHED" && state.finale ? (
-        <FinaleReveal finale={state.finale} />
+        <FinaleReveal finale={state.finale} analytics={analytics} />
       ) : (
         <>
           <Header state={state} now={now} />
@@ -202,6 +204,7 @@ function Lobby({ state }: { state: TvState }) {
 }
 
 function Familienrunde({ state }: { state: TvState }) {
+  if (state.quiz) return <QuizAnswer quiz={state.quiz} />;
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-[0.8em] px-[1.1em] pb-[1em] text-center">
       <p className="eyebrow !text-[0.7em]">Finale</p>
@@ -213,6 +216,47 @@ function Familienrunde({ state }: { state: TvState }) {
           </span>
         ))}
       </div>
+    </main>
+  );
+}
+
+/** FR-44a: one quiz question with its answer, revealed by the admin. */
+function QuizAnswer({ quiz }: { quiz: NonNullable<TvState["quiz"]> }) {
+  const time = quiz.at ? new Date(quiz.at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }) : null;
+  return (
+    <main key={quiz.step} className="flex flex-1 flex-col items-center justify-center gap-[0.7em] px-[1.6em] pb-[1em] text-center">
+      <p className="eyebrow !text-[0.7em]">
+        Quiz · Frage {quiz.step} von {quiz.total}
+      </p>
+      <p className="max-w-[90%] text-[1.7em] font-extrabold leading-tight tracking-tight">{quiz.question}</p>
+      <div className="mt-[0.3em] flex flex-wrap items-center justify-center gap-[0.6em]" style={{ animation: "pop 0.7s ease-out 0.4s both" }}>
+        {quiz.winners.length === 0 ? (
+          <span className="font-display text-[2em] font-extrabold text-gold">Niemand</span>
+        ) : (
+          quiz.winners.map((group, i) => (
+            <span key={i} className="flex items-center gap-[0.3em]">
+              {i > 0 && <span className="px-[0.3em] text-[1.2em] font-bold opacity-70">und</span>}
+              {group.map((f, j) => (
+                <span key={f.familyId} className="flex items-center gap-[0.3em]">
+                  {j > 0 && <span className="text-[1.6em] font-extrabold">+</span>}
+                  <span
+                    className="font-display rounded-[0.4em] px-[0.6em] py-[0.25em] text-[1.6em] font-extrabold"
+                    style={{ backgroundColor: familyColor(f.colorKey).hex, color: familyColor(f.colorKey).fg }}
+                  >
+                    {familyLabel(f.name)}
+                  </span>
+                </span>
+              ))}
+            </span>
+          ))
+        )}
+      </div>
+      {quiz.detail && (
+        <p className="max-w-[85%] text-[1em] opacity-85" style={{ animation: "fadein 0.6s ease-out 0.9s both" }}>
+          {time && `${time}: `}
+          {quiz.detail}
+        </p>
+      )}
     </main>
   );
 }

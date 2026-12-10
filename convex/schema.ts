@@ -36,6 +36,16 @@ export default defineSchema({
     countdownJobId: v.optional(v.id("_scheduled_functions")),
     familienrundeTable: v.array(v.number()), // e.g. [30, 20, 10, 0]
     finaleStep: v.number(), // 0 = not started
+    // FR-44: the Familienrunde has 3 games, each entered on its own; game 3 ends the game.
+    familienrundeResults: v.optional(
+      v.array(
+        v.object({
+          game: v.number(), // 1..3
+          entries: v.array(v.object({ familyId: v.id("families"), place: v.number(), points: v.number() })),
+        }),
+      ),
+    ),
+    quizStep: v.optional(v.number()), // FR-44a: question shown on the TV, 0/undefined = none
     hatHolderId: v.optional(v.id("players")),
     hatChangedAt: v.optional(v.number()), // TV 5 s highlight
     requestTimeoutMs: v.number(), // 120000
@@ -59,6 +69,7 @@ export default defineSchema({
     points: v.number(),
     openEncounterId: v.optional(v.id("encounters")), // busy flag (FR-30)
     photoId: v.optional(v.id("_storage")), // optional profile photo (FR-57), replaces the animal's head
+    photoCutout: v.optional(v.boolean()), // FR-57a: the photo is a transparent head cutout, not a square
   })
     .index("by_nameLower", ["nameLower"])
     .index("by_cardToken", ["cardToken"])

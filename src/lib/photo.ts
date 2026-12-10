@@ -1,6 +1,12 @@
-// Client-side photo preparation (FR-57): a centered square crop, scaled to
+// Client-side photo preparation (FR-57): if a face is found, a transparent
+// head cutout (PNG, FR-57a); otherwise a centered square crop, scaled to
 // 320×320 JPEG (~20–40 KB). Small uploads keep the party WLAN happy, and the
 // server only accepts images up to 400 KB anyway.
+
+import { faceCutout } from "./faceCutout";
+
+/** Cutouts above this size fall back to the round photo (server limit 400 KB). */
+const MAX_CUTOUT_BYTES = 380_000;
 
 const SIZE = 320;
 const QUALITY = 0.85;
@@ -22,13 +28,24 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 }
 
 /**
- * Returns a square JPEG of the image's centre. Browsers apply the camera's
+ * Returns a head cutout or a square JPEG. Browsers apply the camera's
  * EXIF orientation when drawing an <img>, so portrait photos stay upright;
  * iPhones hand HEIC photos over as JPEG when picked through a file input.
  */
-export async function preparePhoto(file: File): Promise<Blob> {
+export async function preparePhoto(file: File): Promise<{ blob: Blob; cutout: boolean }> {
   if (!file.type.startsWith("image/")) throw new Error("not_an_image");
   const img = await loadImage(file);
+  try {
+    const cutout = await faceCutout(img);
+    if (cutout && cutout.size <= MAX_CUTOUT_BYTES) return { blob: cutout, cutout: true };
+  } catch {
+    // Models didn't load or crashed: the round photo still works.
+  }
+  return { blob: await squarePhoto(img), cutout: false };
+}
+
+/** Square JPEG of the image's centre. */
+async function squarePhoto(img: HTMLImageElement): Promise<Blob> {
   const side = Math.min(img.naturalWidth, img.naturalHeight);
   if (side < 32) throw new Error("too_small");
   const canvas = document.createElement("canvas");
@@ -48,25 +65,25 @@ export async function preparePhoto(file: File): Promise<Blob> {
 
 /**
  * Prepares and uploads a photo: asks the server for an upload URL, POSTs the
- * JPEG, and hands the resulting storage id to `save`. Returns a German error
+ * image, and hands the resulting storage id to `save`. Returns a German error
  * text or null on success.
  */
 export async function uploadPhoto(
   file: File,
   getUploadUrl: () => Promise<{ ok: true; uploadUrl: string } | { ok: false; reason: string }>,
-  save: (storageId: string) => Promise<{ ok: boolean; reason?: string }>,
+  save: (storageId: string, cutout: boolean) => Promise<{ ok: boolean; reason?: string }>,
 ): Promise<string | null> {
-  let blob: Blob;
+  let prepared: { blob: Blob; cutout: boolean };
   try {
-    blob = await preparePhoto(file);
+    prepared = await preparePhoto(file);
   } catch {
     return "Dieses Bild können wir nicht lesen. Versuch ein anderes Foto.";
   }
   const url = await getUploadUrl();
   if (!url.ok) return "Hochladen ist gerade nicht möglich.";
-  const response = await fetch(url.uploadUrl, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+  const response = await fetch(url.uploadUrl, { method: "POST", headers: { "Content-Type": prepared.blob.type }, body: prepared.blob });
   if (!response.ok) return "Hochladen hat nicht geklappt. Bitte nochmals versuchen.";
   const { storageId } = (await response.json()) as { storageId: string };
-  const saved = await save(storageId);
+  const saved = await save(storageId, prepared.cutout);
   return saved.ok ? null : "Dieses Bild können wir nicht verwenden.";
 }

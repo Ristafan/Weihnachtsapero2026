@@ -6,15 +6,16 @@ import { useRun } from "../lib/useRun";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FamilyBlock } from "../ui/FamilyBlock";
+import { Animal } from "../ui/Animal";
 import { FamilyPhoto } from "../ui/FamilyPhoto";
 import { PencilIcon } from "../ui/Icons";
 import { Sheet } from "../ui/Overlay";
 import { Notice, Section } from "../ui/Section";
-import { FamilyChat } from "./FamilyChat";
+import { FamilyFeed, type FeedItem } from "./FamilyChat";
 import type { Me } from "./PlayerApp";
 
 /** FR-19/20/21: own family hero, family photo, family chat, rename, Tschüss. */
-export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }) {
+export function FamilyTab({ sessionToken, me, previewFeed }: { sessionToken: string; me: Me; previewFeed?: FeedItem[] }) {
   const leave = useMutation(api.players.leave);
   const { run, pending, error } = useRun();
   const [renaming, setRenaming] = useState(false);
@@ -49,6 +50,19 @@ export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }
         </FamilyBlock>
       )}
 
+      {me.isLeader && me.status === "active" && (
+        // FR-36a: the leader sees it on their own page.
+        <div className="card flex items-center gap-3 border-2 border-gold p-3" role="status">
+          <div className="flex h-16 w-16 shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-gold/20">
+            <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={56} bust hat photoUrl={me.photoUrl} />
+          </div>
+          <div className="min-w-0">
+            <p className="font-display text-xl font-extrabold leading-tight text-gold">Du bist in Führung!</p>
+            <p className="text-base leading-snug opacity-85">Du hast die meisten Punkte und trägst die Weihnachtsmütze.</p>
+          </div>
+        </div>
+      )}
+
       <Section label="Familienfoto" flush>
         <div
           className="px-2 pb-3 pt-4"
@@ -59,7 +73,7 @@ export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }
       </Section>
 
       <Section label="Was bei euch läuft">
-        <FamilyChat feed={me.feed} />
+        <FamilyFeed sessionToken={sessionToken} preview={previewFeed} />
       </Section>
 
       {me.status === "active" && (

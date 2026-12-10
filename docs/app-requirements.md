@@ -178,6 +178,9 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
 - **FR-36 Hat holder:** the active player with the most personal points (> 0).
   - The holder changes only when someone strictly exceeds the current holder, or the holder leaves; then the next highest takes it.
   - Each change creates a feed event "Die Weihnachtsmütze wandert zu {Name}" and a 5-second highlight on the TV.
+- **FR-36a Leader on the phone (added 10 Dec 2026).** The hat holder is the leader.
+  - While a player is the leader, their "Meine Familie" tab shows a card "Du bist in Führung!" (no points shown).
+  - When a player newly becomes the leader (usually right after a challenge or duel), their phone shows a short pop-up "Du bist neu in Führung!" once, after any encounter screen has closed. It closes with "Weiter" or after 8 seconds. It only appears for a change in the last 5 minutes, and each phone remembers that it was shown.
 - **FR-37 TV layout** (16:9, readable from ~3 m, body text ≥ 32 px):
   - family ranking: place, color swatch, name;
   - top 5 individuals: place, name, family color dot, hat icon for the holder;
@@ -199,11 +202,18 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
  
 - **FR-42** The admin presses "Finale Familienrunde" and enters minutes (default 10) → phase COUNTDOWN with a server-side `countdownEndsAt`. Phones and TV show the live countdown, and a feed event is created.
 - **FR-43** At 0 → phase FAMILIENRUNDE (automatic). Open ACTIVE encounters may still be completed.
-- **FR-44 Result entry:** the admin enters the placement per family. Points are prefilled from a configurable table (default for 4 families: 30 / 20 / 10 / 0; ties allowed, tied families get the same points) and can be edited per family. Confirm → ledger entries + feed event → phase FINISHED. Any still-open encounters are auto-aborted.
-- **FR-45 Finale reveal on the TV,** stepped by the admin ("Weiter"):
-  1. families from last to first, each with its **family points**;
-  2. the individual winner (active player with the most personal points) with their points;
-  3. a final "Danke" screen.
+- **FR-44 Result entry (updated 10 Dec 2026):** the Familienrunde has **three games**, entered one by one. Per game the admin enters the placement per family. Points are prefilled from a configurable table (default for 4 families: 30 / 20 / 10 / 0; ties allowed, tied families get the same points) and can be edited per family. Each confirmation books ledger entries + a feed event; open encounters are auto-aborted (a game entered during COUNTDOWN ends it).
+  - Games 1 and 2 can be entered again to correct them; only the difference is booked.
+  - Game 3 (the quiz, FR-44a) can only be entered after games 1 and 2; confirming it ends the game → phase FINISHED.
+- **FR-44a Quiz (game 3):** each family answers ten questions about the game. The app computes the answers from the data it stores anyway, counting played encounters only (COMPLETED, not voided):
+  1. best duel win rate (families without duels don't count); 2. most points lost in duels; 3. most duels started (as challenger); 4. most green Päckli done (both families of a successful green encounter collect one); 5. most points from green Päckli; 6. most encounters overall; 7. fewest encounters; 8. challenged most often (target of a played encounter); 9. the pair of families that played each other most often; 10. the pair of families behind the very first (non-hidden) TV feed entry of a finished challenge or duel (renames, hat changes etc. don't count).
+  - Ties list all tied families. The admin sees the answer sheet with every family's value at any time during the Familienrunde.
+  - The admin reveals the answers on the TV one question at a time (Weiter / Zurück / Ausblenden). The TV shows the question and the answering families; details with points are left out (no points on the TV before FINISHED).
+- **FR-45 Finale reveal on the TV,** stepped by the admin ("Weiter"; updated 10 Dec 2026):
+  1. families from last to 3rd, one per step, each with its **family points**; then **2nd and 1st together** in one step;
+  2. the top 3 players (active, with points > 0) on a podium, one place per step: 3rd, then 2nd, then 1st (never 2nd and 1st together). Tied players share a place and appear together;
+  3. a "Danke" screen;
+  4. the last screen: the analytics from the admin "Analytik" tab (family points over time, counts, most active players, most popular Päckli), laid out for the TV.
 ### 5.12 Admin board
  
 - **FR-46 Auth:** a single admin password (environment variable), with its own session.
@@ -230,6 +240,9 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
 - **FR-57 Optional profile photo.** Every player is shown as an animal character in a sweater of the family color. A player may upload a photo of themselves, which replaces the animal's head everywhere (family photo, chat, challenge list, request screens, TV). Entry points: after registration ("Foto hinzufügen – freiwillig") and at any time by tapping the own character in the top bar. The player can replace or remove the photo; the admin can upload, replace or remove any player's photo (also for moderation).
   - The phone crops the image to a centered square and scales it to 320×320 JPEG before uploading; the server accepts only JPEG/PNG/WebP up to 400 KB.
   - The upload screen says that everyone at the party and the TV see the photo, and that it is deleted after the event.
+- **FR-57a Head cutout (added 10 Dec 2026).** If the phone finds a face in the chosen photo, it cuts out the head (face and hair) with a transparent background and frames it so the face sits where the animal's head is, about as large. The head then sits directly on the sweater, without a round frame. If no face is found or the phone can't run the detection, the round photo (FR-57) is used.
+  - Runs on the phone with two small MediaPipe models (face detector + selfie segmenter), self-hosted under `/mediapipe` and loaded only when a photo is picked. No photo leaves the phone before the upload.
+  - The result is a 320×320 PNG; the player record notes that it is a cutout.
   - Replacing or removing a photo, deleting a player and resetting the game delete the stored files. The JSON export contains only file references, not the images.
 ## 6. Päckli pool (data format)
  

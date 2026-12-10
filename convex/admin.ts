@@ -73,6 +73,7 @@ export const families = query({
     const game = await ctx.db.query("game").first();
     return {
       familienrundeTable: game?.familienrundeTable ?? [],
+      familienrundeResults: game?.familienrundeResults ?? [],
       // The admin may see points (FR-48/49); players and the TV may not.
       families: (await listFamilies(ctx)).map((f) => ({
         familyId: f._id,

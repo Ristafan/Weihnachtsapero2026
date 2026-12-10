@@ -33,7 +33,7 @@ export function PhotoSheet(props: {
       const problem = await uploadPhoto(
         file,
         () => generateUploadUrl({ sessionToken: props.sessionToken }),
-        (storageId) => setMine({ sessionToken: props.sessionToken, storageId: storageId as Id<"_storage"> }),
+        (storageId, cutout) => setMine({ sessionToken: props.sessionToken, storageId: storageId as Id<"_storage">, cutout }),
       );
       if (problem) setError(problem);
       else props.onClose();
@@ -71,6 +71,11 @@ export function PhotoSheet(props: {
       <p className="text-base leading-snug">
         Alle Mitspielenden und der Fernseher sehen das Foto. Nach dem Fest wird es gelöscht.
       </p>
+      {busy === "upload" && (
+        <p role="status" className="text-base font-semibold">
+          Wir suchen dein Gesicht und schneiden es aus. Das dauert einen Moment.
+        </p>
+      )}
       {error && <p role="alert" className="font-semibold text-paeckli-red">{error}</p>}
 
       {/* No `capture`: phones then offer both "take photo" and "choose from library". */}

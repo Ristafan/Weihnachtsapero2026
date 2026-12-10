@@ -123,22 +123,95 @@ type FamiliesData = FunctionReturnType<typeof api.admin.families>;
 /** Table points for a place; tied families share the points of their place (FR-44). */
 const tablePoints = (table: number[], place: number) => table[place - 1] ?? 0;
 
-/** FR-44: placement per family, points prefilled from the table and editable. */
+const GAMES = [1, 2, 3] as const;
+const GAME_TITLE: Record<number, string> = { 1: "Spiel 1", 2: "Spiel 2", 3: "Spiel 3 · Quiz" };
+
+/** FR-44: three games, each entered on its own; game 3 (quiz, FR-44a) ends the game. */
 function FamilienrundeResults({ adminToken }: { adminToken: string }) {
   const data = useQuery(api.admin.families, { adminToken });
+  const [chosen, setChosen] = useState<number | null>(null);
   if (!data) return null;
-  return <ResultsForm adminToken={adminToken} data={data} />;
+  const done = new Set(data.familienrundeResults.map((r) => r.game));
+  const current = chosen ?? GAMES.find((g) => !done.has(g)) ?? 3;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="text-xl font-bold">Familienrunde</h3>
+      <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Spiele der Familienrunde">
+        {GAMES.map((g) => (
+          <button
+            key={g}
+            role="tab"
+            aria-selected={current === g}
+            onClick={() => setChosen(g)}
+            className={`min-h-12 rounded-xl px-2 text-base font-bold ${current === g ? "bg-gold text-pine-deep" : "border-2 border-cream/30"}`}
+          >
+            {GAME_TITLE[g]}
+            <span className="block text-sm font-semibold opacity-80">{done.has(g) ? "eingetragen" : "offen"}</span>
+          </button>
+        ))}
+      </div>
+      {current === 3 && <QuizPanel adminToken={adminToken} />}
+      <GameResult key={current} adminToken={adminToken} data={data} game={current} ready={current !== 3 || (done.has(1) && done.has(2))} />
+    </div>
+  );
 }
 
-function ResultsForm({ adminToken, data }: { adminToken: string; data: FamiliesData }) {
+/** One game: its saved result, or the form (also to correct games 1 and 2). */
+function GameResult({ adminToken, data, game, ready }: { adminToken: string; data: FamiliesData; game: number; ready: boolean }) {
+  const saved = data.familienrundeResults.find((r) => r.game === game);
+  const [editing, setEditing] = useState(!saved);
+  const nameOf = new Map(data.families.map((f) => [f.familyId, f]));
+
+  if (saved && !editing) {
+    return (
+      <div className="flex flex-col gap-2 rounded-lg border border-cream/15 p-3">
+        <p className="font-bold">{GAME_TITLE[game]}: eingetragen</p>
+        <ul>
+          {[...saved.entries]
+            .sort((a, b) => a.place - b.place)
+            .map((e) => (
+              <li key={e.familyId}>
+                {e.place}. {familyLabel(nameOf.get(e.familyId)?.name ?? "?")}: +{e.points}
+              </li>
+            ))}
+        </ul>
+        {game !== 3 && (
+          <button onClick={() => setEditing(true)} className="min-h-12 self-start rounded-xl border-2 border-cream/40 px-4 font-bold">
+            Korrigieren
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (!ready) {
+    return <p className="text-lg">Trage zuerst Spiel 1 und Spiel 2 ein. Mit Spiel 3 endet das Spiel.</p>;
+  }
+  return <ResultsForm adminToken={adminToken} data={data} game={game} saved={saved?.entries} onDone={() => setEditing(false)} />;
+}
+
+function ResultsForm(props: {
+  adminToken: string;
+  data: FamiliesData;
+  game: number;
+  saved?: { familyId: Id<"families">; place: number; points: number }[];
+  onDone: () => void;
+}) {
+  const { adminToken, data, game } = props;
   const submit = useMutation(api.game.submitFamilienrunde);
   const { run, pending, error } = useRun();
   const [confirming, setConfirming] = useState(false);
   const [rows, setRows] = useState(() =>
-    data.families.map((f, i) => ({ familyId: f.familyId, place: i + 1, points: String(tablePoints(data.familienrundeTable, i + 1)) })),
+    data.families.map((f, i) => {
+      const old = props.saved?.find((e) => e.familyId === f.familyId);
+      return old
+        ? { familyId: f.familyId, place: old.place, points: String(old.points) }
+        : { familyId: f.familyId, place: i + 1, points: String(tablePoints(data.familienrundeTable, i + 1)) };
+    }),
   );
   const count = data.families.length;
   const nameOf = new Map(data.families.map((f) => [f.familyId, f]));
+  const isFinal = game === 3;
 
   const setPlace = (familyId: Id<"families">, place: number) =>
     setRows((rs) => rs.map((r) => (r.familyId === familyId ? { ...r, place, points: String(tablePoints(data.familienrundeTable, place)) } : r)));
@@ -148,7 +221,7 @@ function ResultsForm({ adminToken, data }: { adminToken: string; data: FamiliesD
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-xl font-bold">Familienrunde-Ergebnis</h3>
+      <h4 className="text-lg font-bold">{GAME_TITLE[game]}: Ergebnis{props.saved ? " korrigieren" : ""}</h4>
       {rows.map((r) => {
         const family = nameOf.get(r.familyId)!;
         return (
@@ -179,21 +252,28 @@ function ResultsForm({ adminToken, data }: { adminToken: string; data: FamiliesD
       })}
       {error && <p role="alert">{error}</p>}
       <Button disabled={!valid} onClick={() => setConfirming(true)}>
-        Ergebnis bestätigen und Spiel beenden
+        {isFinal ? "Ergebnis bestätigen und Spiel beenden" : `Ergebnis ${GAME_TITLE[game]} speichern`}
       </Button>
+      {props.saved && (
+        <Button variant="ghost" onClick={props.onDone}>
+          Abbrechen
+        </Button>
+      )}
       {confirming && (
         <ConfirmDialog
-          title="Ergebnis eintragen und Spiel beenden?"
-          confirmLabel="Ja, Spiel beenden"
+          title={isFinal ? "Ergebnis eintragen und Spiel beenden?" : `Ergebnis ${GAME_TITLE[game]} eintragen?`}
+          confirmLabel={isFinal ? "Ja, Spiel beenden" : "Ja, eintragen"}
           pending={pending}
           onConfirm={async () => {
-            await run(() =>
+            const result = await run(() =>
               submit({
                 adminToken,
+                game,
                 entries: rows.map((r) => ({ familyId: r.familyId, place: r.place, points: Number(r.points.trim()) })),
               }),
             );
             setConfirming(false);
+            if (result?.ok) props.onDone();
           }}
           onCancel={() => setConfirming(false)}
         >
@@ -206,10 +286,87 @@ function ResultsForm({ adminToken, data }: { adminToken: string; data: FamiliesD
                 </li>
               ))}
           </ul>
-          <p className="text-xl">Laufende Herausforderungen werden abgebrochen. Danach zeigt der Fernseher die Punkte.</p>
+          {props.saved && <p className="text-xl">Nur die Differenz zum alten Ergebnis wird gebucht.</p>}
+          <p className="text-xl">
+            {isFinal
+              ? "Laufende Herausforderungen werden abgebrochen. Danach zeigt der Fernseher die Punkte."
+              : "Laufende Herausforderungen werden abgebrochen."}
+          </p>
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+type Quiz = FunctionReturnType<typeof api.quiz.answers>;
+
+/** FR-44a: answer sheet for the quiz master, plus the TV reveal controls. */
+function QuizPanel({ adminToken }: { adminToken: string }) {
+  const quiz = useQuery(api.quiz.answers, { adminToken });
+  const step = useMutation(api.quiz.step);
+  const { run, pending, error } = useRun();
+  if (!quiz) return null;
+  const total = quiz.answers.length;
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-gold/50 p-3">
+      <h4 className="text-lg font-bold">Quiz: Auflösung</h4>
+      <p className="text-base opacity-80">Live aus den Spieldaten. Gezählt werden gespielte Begegnungen (abgeschlossen, nicht annulliert).</p>
+      <ol className="flex flex-col gap-3">
+        {quiz.answers.map((a, i) => (
+          <QuizRow key={a.key} n={i + 1} answer={a} onTv={quiz.step === i + 1} />
+        ))}
+      </ol>
+      <div className="sticky bottom-2 flex flex-col gap-2 rounded-lg bg-pine-deep/95 p-2">
+        <p className="font-bold">
+          Fernseher: {quiz.step === 0 ? "zeigt keine Frage" : `Frage ${quiz.step} von ${total}`}
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <div className="grid grid-cols-3 gap-2">
+          <button className={smallBtn} disabled={pending || quiz.step <= 0} onClick={() => run(() => step({ adminToken, to: "back" }))}>
+            Zurück
+          </button>
+          <button className={`${smallBtn} bg-gold text-pine-deep`} disabled={pending || quiz.step >= total} onClick={() => run(() => step({ adminToken, to: "next" }))}>
+            {quiz.step === 0 ? "Frage 1 zeigen" : "Nächste Frage"}
+          </button>
+          <button className={smallBtn} disabled={pending || quiz.step === 0} onClick={() => run(() => step({ adminToken, to: "hide" }))}>
+            Ausblenden
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const smallBtn = "min-h-12 rounded-xl border-2 border-cream/40 px-2 font-bold disabled:opacity-40";
+
+function QuizRow({ n, answer, onTv }: { n: number; answer: Quiz["answers"][number]; onTv: boolean }) {
+  const time = answer.at ? new Date(answer.at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }) + ": " : "";
+  return (
+    <li className={`rounded-lg p-2 ${onTv ? "bg-gold/15 ring-2 ring-gold" : "bg-pine"}`}>
+      <p className="font-bold">
+        {n}. {answer.question}
+      </p>
+      <p className="mt-1 text-lg">
+        <strong className="text-gold">
+          {answer.winners.length === 0 ? "Niemand" : answer.winners.map((group) => group.map((f) => familyLabel(f.name)).join(" + ")).join(" / ")}
+        </strong>{" "}
+        · {time}
+        {answer.detail}
+      </p>
+      {answer.values.length > 0 && (
+        <details className="mt-1 text-base opacity-85">
+          <summary className="cursor-pointer">Alle Familien</summary>
+          <ul>
+            {answer.values.map((v) => (
+              <li key={v.label}>
+                {familyLabel(v.label)}: {v.value}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
   );
 }
 
@@ -218,13 +375,19 @@ function Finale({ adminToken }: { adminToken: string }) {
   const tv = useQuery(api.tv.state);
   const { run, pending, error } = useRun();
   const current = tv?.finale?.step ?? 0;
+  const last = tv?.finale?.lastStep ?? 0;
+  const stage = tv?.finale?.stage;
   const families = tv?.finale?.familiesLastToFirst ?? [];
-  const last = families.length + 2;
 
   let label = "Noch nichts aufgedeckt";
-  if (current >= 1 && current <= families.length) label = `Familie ${current} von ${families.length} aufgedeckt (${familyLabel(families[current - 1].name)})`;
-  else if (current === families.length + 1) label = "Einzelsieger aufgedeckt";
-  else if (current === last) label = "Danke-Bildschirm";
+  if (stage?.kind === "families") {
+    label =
+      stage.revealed === families.length
+        ? "Platz 2 und 1 der Familien aufgedeckt"
+        : `Familie auf Platz ${families[stage.revealed - 1]?.place ?? "?"} aufgedeckt (${familyLabel(families[stage.revealed - 1]?.name ?? "")})`;
+  } else if (stage?.kind === "players") label = `Spieler: Platz ${stage.fromPlace} aufgedeckt`;
+  else if (stage?.kind === "thanks") label = "Danke-Bildschirm";
+  else if (stage?.kind === "analytics") label = "Analytik (letzter Bildschirm)";
 
   return (
     <div className="flex flex-col gap-3">

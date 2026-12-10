@@ -13,6 +13,7 @@ import { ChallengeTab } from "./ChallengeTab";
 import { FamilyTab } from "./FamilyTab";
 import { ActiveEncounter } from "./overlays/ActiveEncounter";
 import { IncomingRequest } from "./overlays/IncomingRequest";
+import { NewLeader } from "./overlays/NewLeader";
 import { ResultToast } from "./overlays/ResultToast";
 import { WaitingForTarget } from "./overlays/WaitingForTarget";
 import { PhotoSheet } from "./PhotoSheet";
@@ -87,6 +88,7 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
       {tab === "family" ? <FamilyTab sessionToken={sessionToken} me={me} /> : <ChallengeTab sessionToken={sessionToken} me={me} />}
       {!overlay && mine?.lastEnded && <ResultToast ended={mine.lastEnded} />}
       {overlay}
+      {!overlay && <NewLeader me={me} />}
       {photoOpen && !overlay && (
         <PhotoSheet
           sessionToken={sessionToken}

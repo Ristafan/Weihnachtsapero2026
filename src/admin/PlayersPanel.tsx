@@ -91,7 +91,7 @@ function PlayerActions(props: { adminToken: string; player: Row; families: Famil
         await uploadPhoto(
           file,
           () => generateUploadUrl({ adminToken }),
-          (storageId) => setPhoto({ ...args, storageId: storageId as Id<"_storage"> }),
+          (storageId, cutout) => setPhoto({ ...args, storageId: storageId as Id<"_storage">, cutout }),
         ),
       );
     } catch {
