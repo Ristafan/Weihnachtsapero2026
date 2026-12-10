@@ -265,7 +265,7 @@ P = player (needs `sessionToken`), A = admin (needs `adminToken`), T = public, I
 |---|---|---|
 | `game.public` | T | phase, countdownEndsAt, familyCount |
 | `players.me` | P | me (name, points, status), my family (name, color, **points**), members (names, gone flag), family feed (last 10), phase |
-| `challenge.list` | P | other families with round number, members with `available` / `grey` / `busy` (no points) |
+| `challenge.list` | P | other families with round number, members with `available` / `grey` / `generation` / `busy` (no points), `generationHint` |
 | `encounters.mine` | P | my open encounter, shaped by role and state (see §7) |
 | `tv.state` | T | family ranking (place, color, name), top 5 (place, name, color, hat), last 5 feed lines, phase, countdown, hat highlight, finale step data. **Points included only when phase = FINISHED.** |
 | `admin.*` | A | dashboard counts, players, encounters (with a flag for ACTIVE older than 30 min), feed incl. hidden, Päckli with usage, cards |
@@ -314,8 +314,10 @@ for family F ≠ A.family:
   round = min + 1
   member m: grey if playedWith[m] > min
             busy if m.openEncounterId set
+            generation if lastGen set and m.ageGroup == lastGen   (FR-58)
             else available (and phase == RUNNING and A not busy)
 ```
+FR-58: `lastGen` = age group of the opponent in A's most recent COMPLETED, non-voided encounter (by `endedAt`). It is only set (enforced) when some active, non-busy, round-eligible player in another family has a different age group; otherwise A isn't forced. `checkChallenge` refuses with `generation_rule`, so the rule holds in `createOffer` and again in `request`.
 
 ### 6.3 Duel permission (FR-26)
 `duelAllowed(A,B) = phase == RUNNING && famA.duelUnlocked && famB.duelUnlocked && famB.points >= famA.points`.

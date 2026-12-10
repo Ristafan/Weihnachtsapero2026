@@ -87,7 +87,7 @@ export function PhotoSheet(props: {
         }}
       />
       <Button pending={busy === "upload"} disabled={busy !== null} onClick={() => input.current?.click()}>
-        {props.photoUrl ? "Anderes Foto wählen" : "Foto aufnehmen oder wählen"}
+        {props.photoUrl ? "Anderes Foto wählen" : "Foto wählen"}
       </Button>
       {props.photoUrl && (
         <button

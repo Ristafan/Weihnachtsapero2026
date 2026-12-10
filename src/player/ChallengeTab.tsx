@@ -71,6 +71,11 @@ export function ChallengeView(props: {
           {list.canChallenge ? "Tippe auf eine Person. Erst reden, dann tippen." : (PHASE_HINT[list.phase] ?? "Gerade nicht möglich.")}
         </p>
       </div>
+      {list.canChallenge && list.generationHint && (
+        <Notice>
+          Zuletzt hast du mit {list.generationHint.lastOpponentName} gespielt. Jetzt ist jemand aus einer anderen Generation dran.
+        </Notice>
+      )}
       {props.error && <Notice tone="error">{props.error}</Notice>}
 
       {list.families.map((family) => {
@@ -127,7 +132,7 @@ export function ChallengeView(props: {
                                 : "bg-cream/10 text-cream/70"
                           }`}
                         >
-                          {m.state === "busy" ? "spielt" : m.state === "grey" ? "gespielt" : "frei"}
+                          {m.state === "busy" ? "spielt" : m.state === "grey" ? "gespielt" : m.state === "generation" ? "später" : "frei"}
                         </span>
                       </button>
                     </li>
