@@ -259,6 +259,8 @@ describe("phases (FR-42–45, acceptance 13, 14)", () => {
 
   test("FR-44a quiz answers come from the played encounters and the feed", async () => {
     const s = await running();
+    // A rename comes first in the feed but isn't a challenge, so it doesn't count for question 10.
+    await s.t.mutation(api.families.rename, { sessionToken: s.c1.token, name: "Die Rentiere" });
     // A1 (Blau) vs B1 (Gelb) green success, A2 (Blau) vs B2 (Gelb) green, then C1 (Pink) challenges A1 and wins a duel.
     await win(s, await s.play(s.a1, s.b1), s.a1.token);
     await win(s, await s.play(s.a2, s.b2), s.a2.token);
@@ -273,16 +275,16 @@ describe("phases (FR-42–45, acceptance 13, 14)", () => {
     const { answers } = await s.t.query(api.quiz.answers, { adminToken: s.adminToken });
     const by = Object.fromEntries(answers.map((a) => [a.key, a.winners.map((g) => g.map((f) => f.name).sort().join("+"))]));
     expect(by).toEqual({
-      duel_win_rate: ["Familie Pink"],
+      duel_win_rate: ["Die Rentiere"],
       duel_points_lost: ["Familie Blau"],
-      duels_started: ["Familie Pink"],
+      duels_started: ["Die Rentiere"],
       green_collected: ["Familie Blau", "Familie Gelb"],
       green_points: expect.any(Array),
       most_encounters: ["Familie Blau"],
       fewest_encounters: ["Familie Orange"],
       most_challenged: ["Familie Gelb"], // targets: B1, B2 (Gelb), A1 (Blau)
       top_pair: ["Familie Blau+Familie Gelb"],
-      first_feed: expect.any(Array),
+      first_feed: ["Familie Blau+Familie Gelb"], // A1 vs B1, the first finished encounter
     });
     expect(answers).toHaveLength(10);
     expect(answers.find((a) => a.key === "duel_win_rate")!.detail).toBe("1 von 1 Duellen gewonnen (100 %)");

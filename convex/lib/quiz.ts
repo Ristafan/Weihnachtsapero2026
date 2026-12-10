@@ -208,18 +208,20 @@ export async function quizAnswers(ctx: QueryCtx): Promise<QuizAnswer[]> {
     });
   }
 
-  // 10. The very first TV feed entry that belongs to a family (hidden ones never showed).
+  // 10. The pair behind the very first finished challenge or duel in the TV
+  // feed (hidden entries never showed; renames, hat changes etc. don't count).
   {
+    const ENCOUNTER_FEED = new Set(["green_success", "green_fail", "red_win"]);
     let first: Doc<"feed"> | null = null;
     for await (const f of ctx.db.query("feed").order("asc")) {
-      if (!f.hidden && f.familyIds.some((id) => fam.has(id))) {
+      if (!f.hidden && ENCOUNTER_FEED.has(f.type) && f.familyIds.filter((id) => fam.has(id)).length === 2) {
         first = f;
         break;
       }
     }
     answers.push({
       key: "first_feed",
-      question: "Welche Familie hatte den allerersten Eintrag im Fernseher-Feed?",
+      question: "Welche zwei Familien hatten den allerersten Eintrag im Fernseher-Feed?",
       winners: first ? [first.familyIds.filter((id) => fam.has(id)).map((id) => fam.get(id)!)] : [],
       detail: first ? `«${first.text}»` : "Noch kein Eintrag.",
       // The text was on the TV feed during the game already.
