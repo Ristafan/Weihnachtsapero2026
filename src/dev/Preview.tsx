@@ -9,6 +9,7 @@ import { Confirmation } from "../entry/Confirmation";
 import { CutoutPreview } from "./CutoutPreview";
 import { SAMPLE_PHOTO } from "./samplePhoto";
 import { ChallengeView, type ChallengeList } from "../player/ChallengeTab";
+import type { FeedItem } from "../player/FamilyChat";
 import { FamilyTab } from "../player/FamilyTab";
 import { ActiveEncounter } from "../player/overlays/ActiveEncounter";
 import { IncomingRequest } from "../player/overlays/IncomingRequest";
@@ -43,7 +44,9 @@ const sampleMe: Me = {
     hasHat: i === 2,
     photoUrl: i === 0 || i === 3 ? SAMPLE_PHOTO : null,
   })),
-  feed: [
+};
+
+const sampleFeed: FeedItem[] = [
     { feedId: id("f1"), type: "game_started", text: "Das Spiel hat begonnen. Viel Spass!", createdAt: now - 52 * min, actor: null },
     {
       feedId: id("f2"),
@@ -80,8 +83,7 @@ const sampleMe: Me = {
       createdAt: now - 4 * min,
       actor: { playerId: id("p-dänu"), name: "Dänu", colorKey: "blau", isMe: false, photoUrl: null },
     },
-  ],
-};
+];
 
 const sampleList: ChallengeList = {
   phase: "RUNNING",
@@ -222,7 +224,7 @@ export function Preview() {
     <Phone height={height}>
       <PlayerShell me={sampleMe} tab={tab} onTab={setTab}>
         {tab === "family" ? (
-          <FamilyTab sessionToken="preview" me={sampleMe} />
+          <FamilyTab sessionToken="preview" me={sampleMe} previewFeed={sampleFeed} />
         ) : (
           <ChallengeView list={sampleList} onChallenge={() => undefined} />
         )}

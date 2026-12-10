@@ -11,11 +11,11 @@ import { FamilyPhoto } from "../ui/FamilyPhoto";
 import { PencilIcon } from "../ui/Icons";
 import { Sheet } from "../ui/Overlay";
 import { Notice, Section } from "../ui/Section";
-import { FamilyChat } from "./FamilyChat";
+import { FamilyFeed, type FeedItem } from "./FamilyChat";
 import type { Me } from "./PlayerApp";
 
 /** FR-19/20/21: own family hero, family photo, family chat, rename, Tschüss. */
-export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }) {
+export function FamilyTab({ sessionToken, me, previewFeed }: { sessionToken: string; me: Me; previewFeed?: FeedItem[] }) {
   const leave = useMutation(api.players.leave);
   const { run, pending, error } = useRun();
   const [renaming, setRenaming] = useState(false);
@@ -73,7 +73,7 @@ export function FamilyTab({ sessionToken, me }: { sessionToken: string; me: Me }
       </Section>
 
       <Section label="Was bei euch läuft">
-        <FamilyChat feed={me.feed} />
+        <FamilyFeed sessionToken={sessionToken} preview={previewFeed} />
       </Section>
 
       {me.status === "active" && (

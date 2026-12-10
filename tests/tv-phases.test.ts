@@ -126,14 +126,45 @@ describe("family tab (FR-13, FR-20)", () => {
       reason: "invalid_family_name",
     });
     // A2's chat: the game-wide start (system message), then A1's rename, sent by A1.
-    const me = await s.t.query(api.players.me, { sessionToken: s.a2.token });
-    expect(me!.feed.map((f) => [f.text, f.actor?.name ?? null, f.actor?.isMe ?? null])).toEqual([
+    const chat = async (sessionToken: string) =>
+      (await s.t.query(api.players.familyFeed, { sessionToken, paginationOpts: { numItems: 50, cursor: null } })).page.reverse();
+    expect((await chat(s.a2.token)).map((f) => [f.text, f.actor?.name ?? null, f.actor?.isMe ?? null])).toEqual([
       ["Das Spiel hat begonnen. Viel Spass!", null, null],
       ["Familie Blau heisst jetzt «Die Elche».", "A1", false],
     ]);
-    expect((await s.t.query(api.players.me, { sessionToken: s.a1.token }))!.feed.at(-1)!.actor?.isMe).toBe(true);
+    expect((await chat(s.a1.token)).at(-1)!.actor?.isMe).toBe(true);
     // Other families only see the game-wide event.
-    expect((await s.t.query(api.players.me, { sessionToken: s.b1.token }))!.feed.map((f) => f.type)).toEqual(["game_started"]);
+    expect((await chat(s.b1.token)).map((f) => f.type)).toEqual(["game_started"]);
+  });
+
+  test("FR-20: the family chat can be paged back to the start; other families' and hidden events stay out", async () => {
+    const s = await running();
+    await s.t.run(async (ctx) => {
+      for (let i = 1; i <= 90; i++) {
+        const own = i % 3 === 0; // 30 for Blau, 60 for Gelb
+        await ctx.db.insert("feed", {
+          type: "green_success",
+          text: `${own ? "Blau" : "Gelb"} ${i}`,
+          familyIds: [own ? s.a1.familyId : s.b1.familyId],
+          playerIds: [],
+          hidden: i === 45,
+        });
+      }
+    });
+
+    const texts: string[] = [];
+    let cursor: string | null = null;
+    for (let pages = 0; pages < 20; pages++) {
+      const page: { page: { text: string }[]; isDone: boolean; continueCursor: string } = await s.t.query(api.players.familyFeed, {
+        sessionToken: s.a1.token,
+        paginationOpts: { numItems: 20, cursor },
+      });
+      texts.push(...page.page.map((f) => f.text));
+      if (page.isDone) break;
+      cursor = page.continueCursor;
+    }
+    const blau = Array.from({ length: 30 }, (_, k) => 90 - 3 * k).filter((i) => i !== 45).map((i) => `Blau ${i}`);
+    expect(texts).toEqual([...blau, "Das Spiel hat begonnen. Viel Spass!"]);
   });
 });
 

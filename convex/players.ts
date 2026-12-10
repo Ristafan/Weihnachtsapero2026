@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -81,10 +82,8 @@ export const leave = mutation({
   },
 });
 
-const FAMILY_FEED_SCAN = 80;
-const FAMILY_FEED_LINES = 15;
 
-/** The player's own view: profile, own family, members, family chat. Null without a valid session. */
+/** The player's own view: profile, own family, members. Null without a valid session. The chat is `familyFeed`. */
 export const me = query({
   args: { sessionToken: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -97,20 +96,6 @@ export const me = query({
       .query("players")
       .withIndex("by_family_status", (q) => q.eq("familyId", player.familyId))
       .take(500);
-
-    // FR-20: events involving this family plus game-wide ones (no family), newest
-    // last like a chat. The actor is the "sender"; none means a system message.
-    const events = (await ctx.db.query("feed").order("desc").take(FAMILY_FEED_SCAN))
-      .filter((f) => !f.hidden && (f.familyIds.length === 0 || f.familyIds.includes(player.familyId)))
-      .slice(0, FAMILY_FEED_LINES)
-      .reverse();
-    const actorIds = [...new Set(events.flatMap((f) => (f.actorId ? [f.actorId] : [])))];
-    const actors = new Map<Id<"players">, { name: string; colorKey: string; photoUrl: string | null }>();
-    for (const id of actorIds) {
-      const actor = await ctx.db.get("players", id);
-      const actorFamily = actor ? await ctx.db.get("families", actor.familyId) : null;
-      if (actor && actor.status !== "deleted") actors.set(id, { name: actor.name, colorKey: actorFamily?.colorKey ?? "blau", photoUrl: await photoUrlOf(ctx, actor) });
-    }
 
     return {
       playerId: player._id,
@@ -138,7 +123,42 @@ export const me = query({
             })),
         )
       ).sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
-      feed: events.map((f) => {
+    };
+  },
+});
+
+/**
+ * FR-20: the family chat, newest first, page by page so a phone can scroll
+ * back through the whole evening. Events involving this family plus
+ * game-wide ones (no family). The actor is the "sender"; none means a
+ * system message. Pages are filtered after reading, so a page may hold
+ * fewer items than requested (even none); the cursor still moves on.
+ */
+export const familyFeed = query({
+  args: { sessionToken: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const player = await getPlayerBySession(ctx, args.sessionToken);
+    if (!player) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("feed").order("desc").paginate(args.paginationOpts);
+    const events = result.page.filter(
+      (f) => !f.hidden && (f.familyIds.length === 0 || f.familyIds.includes(player.familyId)),
+    );
+
+    const actors = new Map<Id<"players">, { name: string; colorKey: string; photoUrl: string | null } | null>();
+    for (const id of new Set(events.flatMap((f) => (f.actorId ? [f.actorId] : [])))) {
+      const actor = await ctx.db.get("players", id);
+      const actorFamily = actor ? await ctx.db.get("families", actor.familyId) : null;
+      actors.set(
+        id,
+        actor && actor.status !== "deleted"
+          ? { name: actor.name, colorKey: actorFamily?.colorKey ?? "blau", photoUrl: await photoUrlOf(ctx, actor) }
+          : null,
+      );
+    }
+
+    return {
+      ...result,
+      page: events.map((f) => {
         const actor = f.actorId ? actors.get(f.actorId) : undefined;
         return {
           feedId: f._id,
