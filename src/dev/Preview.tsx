@@ -12,6 +12,7 @@ import { ChallengeView, type ChallengeList } from "../player/ChallengeTab";
 import { FamilyTab } from "../player/FamilyTab";
 import { ActiveEncounter } from "../player/overlays/ActiveEncounter";
 import { IncomingRequest } from "../player/overlays/IncomingRequest";
+import { NewLeader } from "../player/overlays/NewLeader";
 import { PhotoSheet } from "../player/PhotoSheet";
 import { PlayerShell, type Me, type Mine, type Tab } from "../player/PlayerApp";
 
@@ -29,6 +30,8 @@ const sampleMe: Me = {
   name: "Anna",
   photoUrl: SAMPLE_PHOTO,
   status: "active",
+  isLeader: true,
+  leaderSince: now - 2 * min,
   points: 7,
   phase: "RUNNING",
   family: { name: "Die Elche", colorKey: "blau", points: 18 },
@@ -225,6 +228,7 @@ export function Preview() {
         )}
         {screen === "incoming" && <IncomingRequest sessionToken="preview" encounter={pending} />}
         {screen === "active" && <ActiveEncounter sessionToken="preview" encounter={active} />}
+        {screen === "leader" && <NewLeader me={sampleMe} />}
         {screen === "photo" && (
           <PhotoSheet sessionToken="preview" playerId="p-anna" photoUrl={SAMPLE_PHOTO} sweater="#2F6FDB" onClose={() => undefined} />
         )}

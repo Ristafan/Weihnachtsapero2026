@@ -178,6 +178,9 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
 - **FR-36 Hat holder:** the active player with the most personal points (> 0).
   - The holder changes only when someone strictly exceeds the current holder, or the holder leaves; then the next highest takes it.
   - Each change creates a feed event "Die Weihnachtsmütze wandert zu {Name}" and a 5-second highlight on the TV.
+- **FR-36a Leader on the phone (added 10 Dec 2026).** The hat holder is the leader.
+  - While a player is the leader, their "Meine Familie" tab shows a card "Du bist in Führung!" (no points shown).
+  - When a player newly becomes the leader (usually right after a challenge or duel), their phone shows a short pop-up "Du bist neu in Führung!" once, after any encounter screen has closed. It closes with "Weiter" or after 8 seconds. It only appears for a change in the last 5 minutes, and each phone remembers that it was shown.
 - **FR-37 TV layout** (16:9, readable from ~3 m, body text ≥ 32 px):
   - family ranking: place, color swatch, name;
   - top 5 individuals: place, name, family color dot, hat icon for the holder;

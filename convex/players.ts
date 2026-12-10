@@ -91,6 +91,7 @@ export const me = query({
     const player = await getPlayerBySession(ctx, args.sessionToken);
     if (!player) return null;
     const game = await getGame(ctx);
+    const isLeader = game?.hatHolderId === player._id;
     const family = await ctx.db.get("families", player.familyId);
     const members = await ctx.db
       .query("players")
@@ -118,6 +119,9 @@ export const me = query({
       points: player.points,
       phase: game?.phase ?? "LOBBY",
       photoUrl: await photoUrlOf(ctx, player),
+      // FR-36a: own leader status only (the hat holder is public on the TV anyway).
+      isLeader: isLeader,
+      leaderSince: isLeader ? (game?.hatChangedAt ?? null) : null,
       // Own family only: its points may be shown, members' points never (FR-19).
       family: family ? { name: family.name, colorKey: family.colorKey, points: family.points } : null,
       members: (
