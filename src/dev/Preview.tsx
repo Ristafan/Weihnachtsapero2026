@@ -82,6 +82,7 @@ const sampleMe: Me = {
 const sampleList: ChallengeList = {
   phase: "RUNNING",
   canChallenge: true,
+  generationHint: { lastOpponentName: "Mirjam" },
   families: [
     {
       familyId: id("fam-gelb"),
@@ -92,7 +93,7 @@ const sampleList: ChallengeList = {
         playerId: id(`g-${n}`),
         name: n,
         photoUrl: i === 1 ? SAMPLE_PHOTO : null,
-        state: (["available", "available", "grey", "busy", "available"] as const)[i],
+        state: (["available", "generation", "grey", "busy", "available"] as const)[i],
       })),
     },
     {

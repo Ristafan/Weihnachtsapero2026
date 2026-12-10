@@ -153,6 +153,10 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
   - Gone players are excluded from the minimum.
   - A late arrival in F (played 0) has to be played before A can replay others in F. This is intended.
 - **FR-32** The family's round number for A = that minimum + 1 (shown as "Runde n" when n ≥ 2).
+- **FR-58 Generation rule (added 10 Dec 2026).** After A has completed a challenge or duel (COMPLETED, not voided), A's next opponent must be of a different generation (age group: `u30`, `30-49`, `50plus`) than the opponent of that last encounter.
+  - The rule only applies while at least one person of another generation is **available** to A (active, other family, not busy, allowed by FR-31). Otherwise A is not forced and may challenge anyone the round rule allows.
+  - Only the challenger's perspective is checked, like FR-31. The generation is the opponent's current age group.
+  - Members blocked only by this rule are shown greyed with the label "später"; a hint above the list names the last opponent.
 ### 5.8 Scoring
  
 | Event | Challenger / players | Families |

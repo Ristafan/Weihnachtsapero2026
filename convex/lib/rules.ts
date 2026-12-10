@@ -1,5 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { listFamilies } from "./game";
+
+export type Generation = Doc<"players">["ageGroup"];
 
 /** Upper bound for one player's encounters (a few dozen in practice). */
 const MAX_ENCOUNTERS_PER_PLAYER = 500;
@@ -66,6 +69,56 @@ export function isBusy(player: Doc<"players">): boolean {
   return player.openEncounterId !== undefined;
 }
 
+export type GenerationRule = {
+  /** Age group of the opponent in the last COMPLETED, non-voided encounter. */
+  lastGeneration: Generation;
+  lastOpponentName: string;
+  /**
+   * False when nobody of another generation is available right now (active,
+   * other family, not busy, allowed by the round rule): the player isn't forced.
+   */
+  enforced: boolean;
+};
+
+/**
+ * FR-58: after a completed challenge or duel, the next opponent must be of a
+ * different generation (age group) than the last one, if anyone like that is
+ * available. Null when the player has no completed encounter yet.
+ */
+export async function generationRule(
+  ctx: QueryCtx,
+  challenger: Doc<"players">,
+  encounters: Doc<"encounters">[],
+): Promise<GenerationRule | null> {
+  let last: Doc<"encounters"> | null = null;
+  for (const e of encounters) {
+    if (e.state !== "COMPLETED" || e.voided) continue;
+    const at = e.endedAt ?? e._creationTime;
+    if (!last || at > (last.endedAt ?? last._creationTime)) last = e;
+  }
+  if (!last) return null;
+  const opponent = await ctx.db.get("players", opponentOf(last, challenger._id));
+  if (!opponent) return null;
+
+  const played = playedCounts(encounters, challenger._id);
+  let enforced = false;
+  for (const family of await listFamilies(ctx)) {
+    if (family._id === challenger.familyId) continue;
+    const members = await activeMembersOf(ctx, family._id);
+    const round = roundInfo(played, members);
+    if (members.some((m) => m.ageGroup !== opponent.ageGroup && !isBusy(m) && eligibleByRound(played, round, m._id))) {
+      enforced = true;
+      break;
+    }
+  }
+  return { lastGeneration: opponent.ageGroup, lastOpponentName: opponent.name, enforced };
+}
+
+/** FR-58: whether the rule blocks this target. */
+export function blockedByGeneration(rule: GenerationRule | null, target: Doc<"players">): boolean {
+  return rule !== null && rule.enforced && target.ageGroup === rule.lastGeneration;
+}
+
 /** FR-26 / §6.3. */
 export function duelAllowed(
   game: Doc<"game">,
@@ -88,7 +141,8 @@ export type ChallengeRefusal =
   | "target_inactive"
   | "target_busy"
   | "same_family"
-  | "round_rule";
+  | "round_rule"
+  | "generation_rule";
 
 export type ChallengeCheck =
   | { ok: true; challengerFamily: Doc<"families">; targetFamily: Doc<"families">; duelAllowed: boolean }
@@ -97,7 +151,7 @@ export type ChallengeCheck =
 /**
  * Every guard for creating an offer and for sending a request (§7):
  * phase RUNNING, both players active and not busy, different families,
- * round rule. Also reports whether a duel is allowed.
+ * round rule, generation rule. Also reports whether a duel is allowed.
  */
 export async function checkChallenge(
   ctx: QueryCtx,
@@ -115,9 +169,13 @@ export async function checkChallenge(
   if (target.familyId === challenger.familyId) return { ok: false, reason: "same_family" };
   if (isBusy(target)) return { ok: false, reason: "target_busy" };
 
-  const played = playedCounts(await encountersOf(ctx, challenger._id), challenger._id);
+  const encounters = await encountersOf(ctx, challenger._id);
+  const played = playedCounts(encounters, challenger._id);
   const round = roundInfo(played, await activeMembersOf(ctx, target.familyId));
   if (!eligibleByRound(played, round, target._id)) return { ok: false, reason: "round_rule" };
+  if (blockedByGeneration(await generationRule(ctx, challenger, encounters), target)) {
+    return { ok: false, reason: "generation_rule" };
+  }
 
   const challengerFamily = await ctx.db.get("families", challenger.familyId);
   const targetFamily = await ctx.db.get("families", target.familyId);

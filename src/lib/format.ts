@@ -52,6 +52,7 @@ const REASONS: Record<string, string> = {
   target_busy: "Diese Person spielt gerade.",
   same_family: "Das ist deine eigene Familie.",
   round_rule: "Fordere zuerst die anderen in dieser Familie heraus.",
+  generation_rule: "Fordere jetzt jemanden aus einer anderen Generation heraus.",
   no_paeckli: "Es gibt gerade keine Päckli.",
   duel_not_allowed: "Duell nicht mehr möglich – wähle ein anderes Päckli.",
   paeckli_unavailable: "Dieses Päckli ist nicht mehr verfügbar.",

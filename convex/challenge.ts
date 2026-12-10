@@ -6,15 +6,18 @@ import { photoUrlOf } from "./lib/photos";
 import { ensureGame, getGame, listFamilies } from "./lib/game";
 import {
   activeMembersOf,
+  blockedByGeneration,
   checkChallenge,
   eligibleByRound,
   encountersOf,
+  generationRule,
   isBusy,
   playedCounts,
   roundInfo,
 } from "./lib/rules";
 
-type MemberState = "available" | "grey" | "busy";
+/** grey: round rule (FR-31); generation: generation rule (FR-58). */
+type MemberState = "available" | "grey" | "generation" | "busy";
 
 /**
  * FR-22/23/24: other families with their round number and members.
@@ -27,7 +30,9 @@ export const list = query({
     const me = await getPlayerBySession(ctx, args.sessionToken);
     if (!me) return null;
     const phase = (await getGame(ctx))?.phase ?? "LOBBY";
-    const played = playedCounts(await encountersOf(ctx, me._id), me._id);
+    const encounters = await encountersOf(ctx, me._id);
+    const played = playedCounts(encounters, me._id);
+    const generation = await generationRule(ctx, me, encounters);
 
     const families = [];
     for (const family of await listFamilies(ctx)) {
@@ -43,7 +48,13 @@ export const list = query({
           playerId: m._id,
           name: m.name,
           photoUrl: await photoUrlOf(ctx, m),
-          state: (isBusy(m) ? "busy" : eligibleByRound(played, round, m._id) ? "available" : "grey") as MemberState,
+          state: (isBusy(m)
+            ? "busy"
+            : !eligibleByRound(played, round, m._id)
+              ? "grey"
+              : blockedByGeneration(generation, m)
+                ? "generation"
+                : "available") as MemberState,
         }))),
       });
     }
@@ -51,6 +62,8 @@ export const list = query({
     return {
       phase,
       canChallenge: phase === "RUNNING" && me.status === "active" && !isBusy(me),
+      /** FR-58: set while the rule applies, for the hint above the list. */
+      generationHint: generation?.enforced ? { lastOpponentName: generation.lastOpponentName } : null,
       families,
     };
   },
