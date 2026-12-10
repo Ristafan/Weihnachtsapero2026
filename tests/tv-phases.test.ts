@@ -203,19 +203,22 @@ describe("phases (FR-42–45, acceptance 13, 14)", () => {
     const table = [30, 20, 10, 0];
     const entries = families.map((f, i) => ({ familyId: f._id, place: i + 1, points: table[i] }));
 
-    expect(await s.t.mutation(api.game.submitFamilienrunde, { adminToken: s.adminToken, entries: entries.slice(1) })).toEqual({
-      ok: false,
-      reason: "invalid_results",
-    });
-    expect(await s.t.mutation(api.game.submitFamilienrunde, { adminToken: s.adminToken, entries })).toEqual({ ok: true });
+    const submit = (game: number, e = entries) => s.t.mutation(api.game.submitFamilienrunde, { adminToken: s.adminToken, game, entries: e });
+    expect(await submit(1, entries.slice(1))).toEqual({ ok: false, reason: "invalid_results" });
+    // Three games; the quiz (game 3) needs games 1 and 2.
+    expect(await submit(3)).toEqual({ ok: false, reason: "games_missing" });
+    expect(await submit(1)).toEqual({ ok: true, finished: false });
+    expect((await s.game()).phase).toBe("FAMILIENRUNDE"); // the countdown ended early
+    expect((await s.encounter(open)).state).toBe("ABORTED");
+    expect(await submit(2)).toEqual({ ok: true, finished: false });
+    expect(await submit(3)).toEqual({ ok: true, finished: true });
 
     expect((await s.game()).phase).toBe("FINISHED");
-    expect((await s.encounter(open)).state).toBe("ABORTED");
-    expect((await s.families()).map((f) => f.points)).toEqual(table);
+    expect((await s.families()).map((f) => f.points)).toEqual(table.map((p) => 3 * p));
     expect((await s.feed()).some((f) => f.type === "familienrunde_result")).toBe(true);
 
     const tv = await s.t.query(api.tv.state, {});
-    expect(tv.finale!.familiesLastToFirst.map((f) => f.points)).toEqual([0, 10, 20, 30]);
+    expect(tv.finale!.familiesLastToFirst.map((f) => f.points)).toEqual([0, 30, 60, 90]);
     // Nobody has personal points (the encounter was aborted): no podium steps.
     // intro, 4th, 3rd, 2nd + 1st, Danke, analytics → steps 0..5.
     expect(tv.finale!.lastStep).toBe(5);
@@ -232,6 +235,68 @@ describe("phases (FR-42–45, acceptance 13, 14)", () => {
     expect(await s.t.mutation(api.encounters.greenResult, { sessionToken: s.a1.token, encounterId: open, success: true })).toMatchObject({
       ok: false,
     });
+  });
+
+  test("FR-44: a game entered again books only the difference", async () => {
+    const s = await running();
+    await s.t.mutation(api.game.startCountdown, { adminToken: s.adminToken, minutes: 1 });
+    const families = await s.families();
+    const submit = (points: number[]) =>
+      s.t.mutation(api.game.submitFamilienrunde, {
+        adminToken: s.adminToken,
+        game: 1,
+        entries: families.map((f, i) => ({ familyId: f._id, place: i + 1, points: points[i] })),
+      });
+    await submit([30, 20, 10, 0]);
+    await submit([20, 30, 10, 5]); // corrected
+    expect((await s.families()).map((f) => f.points)).toEqual([20, 30, 10, 5]);
+    expect((await s.game()).familienrundeResults).toHaveLength(1);
+    const ledgerSum = await s.t.run(async (ctx) =>
+      (await ctx.db.query("ledger").collect()).filter((l) => l.refId === "familienrunde-1").reduce((a, l) => a + l.delta, 0),
+    );
+    expect(ledgerSum).toBe(65);
+  });
+
+  test("FR-44a quiz answers come from the played encounters and the feed", async () => {
+    const s = await running();
+    // A1 (Blau) vs B1 (Gelb) green success, A2 (Blau) vs B2 (Gelb) green, then C1 (Pink) challenges A1 and wins a duel.
+    await win(s, await s.play(s.a1, s.b1), s.a1.token);
+    await win(s, await s.play(s.a2, s.b2), s.a2.token);
+    // Make duels possible: both families have points now; Pink needs some too and must not lead.
+    await s.setFamily(s.c1.familyId, { duelUnlocked: true, points: 0 });
+    const duel = await s.play(s.c1, s.a1, "red");
+    expect(await s.t.mutation(api.encounters.iLost, { sessionToken: s.a1.token, encounterId: duel })).toEqual({ ok: true });
+    // A declined request never counts.
+    const declined = await s.requestFrom(s.b1, s.c1);
+    await s.t.mutation(api.encounters.decline, { sessionToken: s.c1.token, encounterId: declined });
+
+    const { answers } = await s.t.query(api.quiz.answers, { adminToken: s.adminToken });
+    const by = Object.fromEntries(answers.map((a) => [a.key, a.winners.map((g) => g.map((f) => f.name).sort().join("+"))]));
+    expect(by).toEqual({
+      duel_win_rate: ["Familie Pink"],
+      duel_points_lost: ["Familie Blau"],
+      duels_started: ["Familie Pink"],
+      green_collected: ["Familie Blau", "Familie Gelb"],
+      green_points: expect.any(Array),
+      most_encounters: ["Familie Blau"],
+      fewest_encounters: ["Familie Orange"],
+      most_challenged: ["Familie Gelb"], // targets: B1, B2 (Gelb), A1 (Blau)
+      top_pair: ["Familie Blau+Familie Gelb"],
+      first_feed: expect.any(Array),
+    });
+    expect(answers).toHaveLength(10);
+    expect(answers.find((a) => a.key === "duel_win_rate")!.detail).toBe("1 von 1 Duellen gewonnen (100 %)");
+
+    // The TV shows a question only in FAMILIENRUNDE, and no point details.
+    await s.t.mutation(api.game.startCountdown, { adminToken: s.adminToken, minutes: 1 });
+    await s.setPhase("FAMILIENRUNDE");
+    expect((await s.t.query(api.tv.state, {})).quiz).toBeNull();
+    await s.t.mutation(api.quiz.step, { adminToken: s.adminToken, to: "next" });
+    await s.t.mutation(api.quiz.step, { adminToken: s.adminToken, to: "next" });
+    const tv = await s.t.query(api.tv.state, {});
+    expect(tv.quiz).toMatchObject({ step: 2, total: 10, detail: null });
+    expect(tv.quiz!.winners[0][0].name).toBe("Familie Blau");
+    expect(JSON.stringify(tv)).not.toMatch(/"points"/);
   });
 
   test("FR-45 sequence: 2nd and 1st family together; podium 3rd, 2nd, 1st one by one; analytics last", async () => {

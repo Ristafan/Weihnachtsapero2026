@@ -202,7 +202,13 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
  
 - **FR-42** The admin presses "Finale Familienrunde" and enters minutes (default 10) → phase COUNTDOWN with a server-side `countdownEndsAt`. Phones and TV show the live countdown, and a feed event is created.
 - **FR-43** At 0 → phase FAMILIENRUNDE (automatic). Open ACTIVE encounters may still be completed.
-- **FR-44 Result entry:** the admin enters the placement per family. Points are prefilled from a configurable table (default for 4 families: 30 / 20 / 10 / 0; ties allowed, tied families get the same points) and can be edited per family. Confirm → ledger entries + feed event → phase FINISHED. Any still-open encounters are auto-aborted.
+- **FR-44 Result entry (updated 10 Dec 2026):** the Familienrunde has **three games**, entered one by one. Per game the admin enters the placement per family. Points are prefilled from a configurable table (default for 4 families: 30 / 20 / 10 / 0; ties allowed, tied families get the same points) and can be edited per family. Each confirmation books ledger entries + a feed event; open encounters are auto-aborted (a game entered during COUNTDOWN ends it).
+  - Games 1 and 2 can be entered again to correct them; only the difference is booked.
+  - Game 3 (the quiz, FR-44a) can only be entered after games 1 and 2; confirming it ends the game → phase FINISHED.
+- **FR-44a Quiz (game 3):** each family answers ten questions about the game. The app computes the answers from the data it stores anyway, counting played encounters only (COMPLETED, not voided):
+  1. best duel win rate (families without duels don't count); 2. most points lost in duels; 3. most duels started (as challenger); 4. most green Päckli done (both families of a successful green encounter collect one); 5. most points from green Päckli; 6. most encounters overall; 7. fewest encounters; 8. challenged most often (target of a played encounter); 9. the pair of families that played each other most often; 10. the family of the very first (non-hidden) TV feed entry that belongs to a family.
+  - Ties list all tied families. The admin sees the answer sheet with every family's value at any time during the Familienrunde.
+  - The admin reveals the answers on the TV one question at a time (Weiter / Zurück / Ausblenden). The TV shows the question and the answering families; details with points are left out (no points on the TV before FINISHED).
 - **FR-45 Finale reveal on the TV,** stepped by the admin ("Weiter"; updated 10 Dec 2026):
   1. families from last to 3rd, one per step, each with its **family points**; then **2nd and 1st together** in one step;
   2. the top 3 players (active, with points > 0) on a podium, one place per step: 3rd, then 2nd, then 1st (never 2nd and 1st together). Tied players share a place and appear together;

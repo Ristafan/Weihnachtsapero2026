@@ -73,19 +73,28 @@ export const enterFamilienrunde = internalMutation({
   },
 });
 
+export const FAMILIENRUNDE_GAMES = 3;
+
 /**
- * FR-44: Familienrunde results → ledger + feed → FINISHED; open encounters are
- * aborted. Accepted in COUNTDOWN too, in case the game master ends early.
+ * FR-44: the Familienrunde has 3 games, each entered on its own (placement +
+ * points per family). Games 1 and 2 add points and may be entered again to
+ * correct them (only the difference is booked). Game 3 (the quiz) needs 1
+ * and 2, books its points and ends the game → FINISHED. Accepted in COUNTDOWN
+ * too, in case the game master starts early; open encounters are aborted.
  */
 export const submitFamilienrunde = mutation({
   args: {
     adminToken: v.string(),
+    game: v.number(),
     entries: v.array(v.object({ familyId: v.id("families"), place: v.number(), points: v.number() })),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.adminToken);
     const game = await ensureGame(ctx);
     if (game.phase !== "FAMILIENRUNDE" && game.phase !== "COUNTDOWN") return wrongPhase;
+    if (!Number.isInteger(args.game) || args.game < 1 || args.game > FAMILIENRUNDE_GAMES) {
+      return { ok: false as const, reason: "invalid_results" as const };
+    }
 
     const families = await listFamilies(ctx);
     const ids = new Set(args.entries.map((e) => e.familyId));
@@ -95,13 +104,21 @@ export const submitFamilienrunde = mutation({
     );
     if (!complete || !valid) return { ok: false as const, reason: "invalid_results" as const };
 
+    const results = game.familienrundeResults ?? [];
+    const isFinal = args.game === FAMILIENRUNDE_GAMES;
+    if (isFinal && !results.some((r) => r.game === 1)) return { ok: false as const, reason: "games_missing" as const };
+    if (isFinal && !results.some((r) => r.game === 2)) return { ok: false as const, reason: "games_missing" as const };
+
     if (game.countdownJobId) await ctx.scheduler.cancel(game.countdownJobId);
     await abortAllOpen(ctx);
+
+    // Book only the difference to an earlier entry of the same game.
+    const previous = new Map((results.find((r) => r.game === args.game)?.entries ?? []).map((e) => [e.familyId, e.points]));
     await addPoints(
       ctx,
-      args.entries.map((e) => ({ familyId: e.familyId, delta: e.points })),
+      args.entries.map((e) => ({ familyId: e.familyId, delta: e.points - (previous.get(e.familyId) ?? 0) })),
       "familienrunde",
-      "familienrunde",
+      `familienrunde-${args.game}`,
     );
 
     const nameOf = new Map(families.map((f) => [f._id, f.name]));
@@ -111,16 +128,26 @@ export const submitFamilienrunde = mutation({
       .join(", ");
     await addFeed(ctx, {
       type: "familienrunde_result",
-      text: `Familienrunde: ${summary}.`,
+      text: `Familienrunde, Spiel ${args.game}${previous.size > 0 ? " (korrigiert)" : ""}: ${summary}.`,
       familyIds: families.map((f) => f._id),
     });
+
+    const familienrundeResults = [...results.filter((r) => r.game !== args.game), { game: args.game, entries: args.entries }].sort(
+      (a, b) => a.game - b.game,
+    );
+    if (!isFinal) {
+      await ctx.db.patch("game", game._id, { phase: "FAMILIENRUNDE", countdownJobId: undefined, familienrundeResults });
+      return { ok: true as const, finished: false };
+    }
     await ctx.db.patch("game", game._id, {
       phase: "FINISHED",
       countdownJobId: undefined,
       finaleStep: 0,
+      quizStep: 0,
+      familienrundeResults,
     });
     await addFeed(ctx, { type: "game_finished", text: "Das Spiel ist vorbei. Danke fürs Mitspielen!" });
-    return { ok: true as const };
+    return { ok: true as const, finished: true };
   },
 });
 
@@ -187,6 +214,8 @@ export const reset = mutation({
       finaleStep: 0,
       hatHolderId: undefined,
       hatChangedAt: undefined,
+      familienrundeResults: undefined,
+      quizStep: undefined,
     });
     return { ok: true as const };
   },

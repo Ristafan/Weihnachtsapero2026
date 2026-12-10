@@ -70,6 +70,7 @@ const REASONS: Record<string, string> = {
   invalid_family_name: "Der Name braucht 1 bis 24 Zeichen.",
   invalid_minutes: "Bitte 1 bis 120 Minuten eingeben.",
   invalid_results: "Bitte für jede Familie Platz und Punkte eintragen.",
+  games_missing: "Trage zuerst Spiel 1 und Spiel 2 ein.",
 };
 
 export type PaeckliColor = "green" | "red";

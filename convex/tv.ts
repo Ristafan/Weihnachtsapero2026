@@ -2,6 +2,7 @@ import { query } from "./_generated/server";
 import { finaleStages, podium } from "./lib/finale";
 import { getGame, listFamilies } from "./lib/game";
 import { photoUrlOf } from "./lib/photos";
+import { quizAnswers } from "./lib/quiz";
 import { rank } from "./lib/ranking";
 
 const FEED_LINES = 5;
@@ -91,8 +92,19 @@ export const state = query({
           }))
         : null;
 
+    // FR-44a: the quiz answer the admin is showing. Point values stay off the
+    // TV before FINISHED, so point-based details are left out.
+    let quiz = null;
+    if (phase === "FAMILIENRUNDE" && (game?.quizStep ?? 0) > 0) {
+      const all = await quizAnswers(ctx);
+      const step = Math.min(game!.quizStep!, all.length);
+      const a = all[step - 1];
+      quiz = { step, total: all.length, question: a.question, winners: a.winners, detail: a.aboutPoints ? null : a.detail, at: a.at ?? null };
+    }
+
     return {
       phase,
+      quiz,
       countdownEndsAt: game?.countdownEndsAt ?? null,
       hat: holder
         ? {

@@ -49,6 +49,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
     feed,
     lobbyFamilies: null,
     finale: null,
+    quiz: null,
   };
   if (screen === "lobby") {
     return {
@@ -75,6 +76,20 @@ function makeState(screen: string, shift: number, step: number): TvState {
         stage: stages[at],
         familiesLastToFirst: [...families].reverse().map((f, i) => ({ ...f, place: 4 - i, points: [4, 19, 31, 46][i] })),
         podium,
+      },
+    } as TvState;
+  }
+  if (screen === "quiz") {
+    return {
+      ...base,
+      phase: "FAMILIENRUNDE",
+      quiz: {
+        step,
+        total: 10,
+        question: step === 9 ? "Welche zwei Familien haben am häufigsten gegeneinander gespielt?" : "Welche Familie hat die beste Siegquote in Duellen?",
+        winners: step === 9 ? [[families[0], families[2]].map((f) => ({ familyId: f.familyId, name: f.name, colorKey: f.colorKey }))] : [[{ familyId: families[1].familyId, name: families[1].name, colorKey: families[1].colorKey }]],
+        detail: step === 9 ? "7-mal gegeneinander" : "3 von 4 Duellen gewonnen (75 %)",
+        at: null,
       },
     } as TvState;
   }
