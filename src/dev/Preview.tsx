@@ -2,11 +2,13 @@
 // screenshots), without a Convex backend. Route /__preview?s=<screen>.
 // Not included in production builds (see router.tsx).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnalyticsView, type AnalyticsData } from "../admin/AnalyticsPanel";
 import { Confirmation } from "../entry/Confirmation";
 import { CutoutPreview } from "./CutoutPreview";
+import { FinalScreen, type Wrapped } from "../player/final/FinalScreen";
+import { drawCollage } from "../player/final/collage";
 import { SAMPLE_PHOTO } from "./samplePhoto";
 import { ChallengeView, type ChallengeList } from "../player/ChallengeTab";
 import type { FeedItem } from "../player/FamilyChat";
@@ -207,6 +209,37 @@ export function Preview() {
   const [tab, setTab] = useState<Tab>(screen === "challenge" ? "challenge" : "family");
 
   if (screen === "cutout") return <CutoutPreview src={params.get("img") ?? "/__testface.jpg"} />;
+  if (screen === "collage") return <CollagePreview />;
+  // /__preview?s=final (photo question) · ?s=final&answered=1 (Rückblick)
+  if (screen === "final") {
+    const wrapped: Wrapped = {
+      name: "Anna",
+      ageGroup: "30-49",
+      stats: {
+        points: 14,
+        place: 3,
+        playerCount: 24,
+        family: { name: "Die Elche", colorKey: "blau", place: 2, familyCount: 4 },
+        played: 7,
+        started: 4,
+        challenged: 3,
+        greenDone: 4,
+        greenFailed: 1,
+        duelsWon: 1,
+        duelsLost: 1,
+        opponents: 6,
+        familiesMet: 3,
+        topOpponent: { name: "Mirjam", count: 2 },
+        topTopic: { topic: "Debatte", count: 3 },
+        answers: ["Last Christmas"],
+      },
+      photos: {
+        shareUrl: "https://www.dropbox.com/request/beispiel",
+        answer: params.get("answered") ? { email: "anna@example.ch", uploadOpened: true, declined: false } : null,
+      },
+    };
+    return <FinalScreen sessionToken="preview" playerId="p-anna" photoUrl={params.get("photo") ? SAMPLE_PHOTO : null} wrapped={wrapped} onBack={() => {}} />;
+  }
 
   if (screen === "analytics") {
     return (
@@ -245,4 +278,30 @@ export function Preview() {
       </PlayerShell>
     </Phone>
   );
+}
+
+/** /__preview?s=collage: the share image alone, at a readable size. */
+function CollagePreview() {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    void drawCollage({
+      name: "Hansruedi",
+      familyName: "Die Elche",
+      familyHex: "#2F6FDB",
+      title: "Kontaktwunder",
+      subtitle: "Mit allen anderen Familien gespielt.",
+      tiles: [
+        { value: "14", label: "Punkte" },
+        { value: "3. Platz", label: "von 24" },
+        { value: "7", label: "Begegnungen" },
+        { value: "4", label: "Challenges geschafft" },
+        { value: "1:1", label: "Duelle gewonnen : verloren" },
+        { value: "3", label: "Familien getroffen" },
+      ],
+      lines: ["Am meisten gespielt mit Mirjam (2-mal)", "Lieblingsthema: Debatte"],
+      avatar: null,
+      avatarFallback: null,
+    }).then((b) => setUrl(URL.createObjectURL(b)));
+  }, []);
+  return url ? <img src={url} alt="" style={{ width: 540 }} /> : null;
 }

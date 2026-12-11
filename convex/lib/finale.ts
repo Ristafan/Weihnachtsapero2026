@@ -2,6 +2,8 @@
 // stages, used by the TV query (what to show) and by `game.finaleStep`
 // (where to stop), so both always agree.
 
+import type { Doc } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
 import { rank } from "./ranking";
 
 export type FinaleStage =
@@ -19,6 +21,18 @@ export const PODIUM_PLACES = 3;
 /** Top 3 places of active players with points (ties share a place, FR-33). */
 export function podium<T extends { name: string; points: number }>(active: T[]) {
   return rank(active.filter((p) => p.points > 0)).filter((p) => p.place <= PODIUM_PLACES);
+}
+
+/** FR-59: true once the TV shows the last finale screen (analytics). */
+export async function finaleAtAnalytics(ctx: QueryCtx, game: Doc<"game"> | null): Promise<boolean> {
+  if (game?.phase !== "FINISHED") return false;
+  const active = await ctx.db
+    .query("players")
+    .withIndex("by_status", (q) => q.eq("status", "active"))
+    .take(1000);
+  const families = await ctx.db.query("families").take(20);
+  const stages = finaleStages(families.length, podium(active).map((p) => p.place));
+  return stages[Math.min(game.finaleStep, stages.length - 1)]?.kind === "analytics";
 }
 
 export function finaleStages(familyCount: number, podiumPlaces: number[]): FinaleStage[] {

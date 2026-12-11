@@ -39,6 +39,7 @@ import type * as quiz from "../quiz.js";
 import type * as testing from "../testing.js";
 import type * as time from "../time.js";
 import type * as tv from "../tv.js";
+import type * as wrapped from "../wrapped.js";
 
 import type {
   ApiFromModules,
@@ -78,6 +79,7 @@ declare const fullApi: ApiFromModules<{
   testing: typeof testing;
   time: typeof time;
   tv: typeof tv;
+  wrapped: typeof wrapped;
 }>;
 
 /**

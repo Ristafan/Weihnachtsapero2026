@@ -6,6 +6,7 @@ import { useClockSync } from "../lib/clock";
 import { familyColor, familyLabel } from "../lib/format";
 import { getSessionToken, setSessionToken } from "../lib/session";
 import { Animal } from "../ui/Animal";
+import { Button } from "../ui/Button";
 import { HomeIcon, SwordsIcon } from "../ui/Icons";
 import { PhaseBanner } from "../ui/PhaseBanner";
 import { Brand, Screen, Title } from "../ui/Screen";
@@ -17,6 +18,7 @@ import { NewLeader } from "./overlays/NewLeader";
 import { ResultToast } from "./overlays/ResultToast";
 import { WaitingForTarget } from "./overlays/WaitingForTarget";
 import { PhotoSheet } from "./PhotoSheet";
+import { FinalScreen } from "./final/FinalScreen";
 
 export type Mine = NonNullable<FunctionReturnType<typeof api.encounters.mine>>;
 export type Me = NonNullable<FunctionReturnType<typeof api.players.me>>;
@@ -74,6 +76,9 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
   const [photoOpen, setPhotoOpen] = useState(false);
   const mine = useQuery(api.encounters.mine, { sessionToken });
   const open = mine?.open ?? null;
+  // FR-59: once the TV shows the analytics, the phone shows the personal Rückblick.
+  const wrapped = useQuery(api.wrapped.mine, { sessionToken });
+  const [inGame, setInGame] = useState(false);
 
   // Overlay priority (§10.3): active > incoming > waiting > toast.
   let overlay = null;
@@ -83,8 +88,25 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
   else if (open?.state === "PENDING" && open.role === "challenger")
     overlay = <WaitingForTarget sessionToken={sessionToken} encounter={open} />;
 
+  if (wrapped && !inGame && !overlay) {
+    return (
+      <FinalScreen
+        sessionToken={sessionToken}
+        playerId={me.playerId}
+        photoUrl={me.photoUrl}
+        wrapped={wrapped}
+        onBack={() => setInGame(true)}
+      />
+    );
+  }
+
   return (
     <PlayerShell me={me} tab={tab} onTab={setTab} onAvatar={() => setPhotoOpen(true)}>
+      {wrapped && (
+        <div className="mx-auto w-full max-w-md px-4 pt-4">
+          <Button onClick={() => setInGame(false)}>Zu deinem Rückblick</Button>
+        </div>
+      )}
       {tab === "family" ? <FamilyTab sessionToken={sessionToken} me={me} /> : <ChallengeTab sessionToken={sessionToken} me={me} />}
       {!overlay && mine?.lastEnded && <ResultToast ended={mine.lastEnded} />}
       {overlay}

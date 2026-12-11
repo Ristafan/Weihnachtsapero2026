@@ -15,6 +15,7 @@ import { FamiliesPanel } from "./FamiliesPanel";
 import { FeedPanel } from "./FeedPanel";
 import { GamePanel } from "./GamePanel";
 import { PaeckliPanel } from "./PaeckliPanel";
+import { PhotosPanel } from "./PhotosPanel";
 import { PlayersPanel } from "./PlayersPanel";
 import { ToolsPanel } from "./ToolsPanel";
 import { useAdmin } from "./useAdmin";
@@ -30,6 +31,7 @@ const TABS = [
   { key: "paeckli", label: "Päckli" },
   { key: "karten", label: "Karten" },
   { key: "analytik", label: "Analytik" },
+  { key: "fotos", label: "Fotos" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -91,6 +93,7 @@ export function AdminApp() {
       {tab === "paeckli" && <PaeckliPanel adminToken={token} />}
       {tab === "karten" && <Cards adminToken={token} />}
       {tab === "analytik" && <AnalyticsPanel adminToken={token} />}
+      {tab === "fotos" && <PhotosPanel adminToken={token} />}
     </main>
     </div>
   );
