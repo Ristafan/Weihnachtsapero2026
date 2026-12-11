@@ -234,7 +234,7 @@ export function Preview() {
         answers: ["Last Christmas"],
       },
       photos: {
-        shareUrl: "https://www.dropbox.com/request/beispiel",
+        shareUrl: "https://kdrive.infomaniak.com/beispiel",
         answer: params.get("answered") ? { email: "anna@example.ch", uploadOpened: true, declined: false } : null,
       },
     };

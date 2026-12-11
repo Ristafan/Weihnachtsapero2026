@@ -546,7 +546,7 @@ A4 portrait, 2 × 4 cards of 105 × 74 mm (A7). Each card has a QR code (error c
 - **Before 17:00:** open `/tv` on the TV (fullscreen, wake lock), log in on the admin board on your phone and on a laptop, take an export, and check the phase is LOBBY. Do a test scan with a spare card, then delete that player.
 - **During:** the admin board flags stuck ACTIVE encounters (> 30 min); the Convex dashboard shows logs and errors live. Export a backup every hour (a reminder in the admin board).
 - **If something breaks:** reload the clients first; roll back the Vercel deployment; as a last resort, carry on on paper from the last export (spec §8).
-- **After the event:** export a final archive if you want one, then run reset and delete the player data (or the whole Convex deployment) within a few days (privacy, spec §8).
+- **After the event:** export a final archive if you want one, save the private copy described in the privacy notice (FR-3a), delete the backup exports from the evening, then run reset and delete the player data (or the whole Convex deployment) **by 31 Dec 2026 at the latest**, and switch off the kDrive link by then (privacy notice, spec §8).
 
 ---
 
