@@ -86,8 +86,11 @@ function FamilyRow({ adminToken, family, families }: { adminToken: string; famil
         </select>
       </label>
       <CustomColor key={family.colorKey} current={familyColor(family.colorKey).hex} pending={pending} onSave={(hex) => run(() => setColor({ adminToken, familyId: family.familyId, colorKey: hex }))} />
-      <div className="flex flex-wrap gap-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} className={`${inputClass} flex-1`} />
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-1 flex-col gap-1">
+          Name der Familie:
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} className={inputClass} />
+        </label>
         <button
           className={smallButton}
           disabled={pending || name.trim() === family.name}
