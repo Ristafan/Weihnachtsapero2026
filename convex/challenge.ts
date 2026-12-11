@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getPlayerBySession, requirePlayer } from "./lib/auth";
-import { drawOffer, paeckliSummary, seenPaeckli } from "./lib/draw";
+import { drawOffer, eligibilityFor, paeckliSummary, seenPaeckli } from "./lib/draw";
 import { photoUrlOf } from "./lib/photos";
 import { ensureGame, getGame, listFamilies } from "./lib/game";
 import {
@@ -81,8 +81,10 @@ export const createOffer = mutation({
     const check = await checkChallenge(ctx, game, me, args.targetId);
     if (!check.ok) return { ok: false as const, reason: check.reason };
 
-    const seen = seenPaeckli([...(await encountersOf(ctx, me._id)), ...(await encountersOf(ctx, args.targetId))]);
-    const paeckli = await drawOffer(ctx, check.duelAllowed, seen);
+    const pairEncounters = [...(await encountersOf(ctx, me._id)), ...(await encountersOf(ctx, args.targetId))];
+    const seen = seenPaeckli(pairEncounters);
+    const eligibility = await eligibilityFor(ctx, pairEncounters, me._id, args.targetId);
+    const paeckli = await drawOffer(ctx, check.duelAllowed, seen, eligibility);
     if (paeckli.length === 0) return { ok: false as const, reason: "no_paeckli" as const };
 
     const offerId = await ctx.db.insert("offers", {

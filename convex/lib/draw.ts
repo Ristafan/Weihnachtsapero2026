@@ -18,6 +18,58 @@ export function isUsable(p: Doc<"paeckli">): boolean {
   return p.enabled && (p.maxUses === undefined || p.useCount < p.maxUses);
 }
 
+/**
+ * Per-pair rules beyond `isUsable`: `exclusive` Päckli in an open encounter
+ * are busy, `oncePerPlayer` Päckli both players completed are used up.
+ */
+export type Eligibility = { busy: Set<Id<"paeckli">>; doneByBoth: Set<Id<"paeckli">> };
+
+/**
+ * Reads the open (PENDING/ACTIVE) encounters. Called inside the request
+ * mutation, so two players choosing the same exclusive Päckli conflict and
+ * the retry sees the lock (Convex OCC).
+ */
+export async function eligibilityFor(
+  ctx: QueryCtx,
+  pairEncounters: Doc<"encounters">[],
+  a: Id<"players">,
+  b: Id<"players">,
+): Promise<Eligibility> {
+  const busy = new Set<Id<"paeckli">>();
+  for (const state of ["PENDING", "ACTIVE"] as const) {
+    const open = await ctx.db
+      .query("encounters")
+      .withIndex("by_state", (q) => q.eq("state", state))
+      .take(1000);
+    for (const e of open) busy.add(e.paeckliId);
+  }
+  const doneBy = (playerId: Id<"players">) =>
+    new Set(
+      pairEncounters
+        .filter(
+          (e) =>
+            (e.challengerId === playerId || e.targetId === playerId) &&
+            e.state === "COMPLETED" &&
+            !e.voided &&
+            (e.result === "success" || e.result === "win"),
+        )
+        .map((e) => e.paeckliId),
+    );
+  const doneByA = doneBy(a);
+  const doneByBoth = new Set([...doneBy(b)].filter((id) => doneByA.has(id)));
+  return { busy, doneByBoth };
+}
+
+/** Why this pair can't take the Päckli right now, or null. */
+export function ineligibleReason(p: Doc<"paeckli">, e: Eligibility): "paeckli_busy" | "paeckli_unavailable" | null {
+  if (!isUsable(p)) return "paeckli_unavailable";
+  if (p.oncePerPlayer && e.doneByBoth.has(p._id)) return "paeckli_unavailable";
+  if (p.exclusive && e.busy.has(p._id)) return "paeckli_busy";
+  return null;
+}
+
+export const isEligible = (p: Doc<"paeckli">, e: Eligibility) => ineligibleReason(p, e) === null;
+
 /** Päckli either player has already unwrapped (encounters that reached ACTIVE). */
 export function seenPaeckli(encounters: Doc<"encounters">[]): Set<Id<"paeckli">> {
   return new Set(encounters.filter((e) => e.acceptedAt !== undefined).map((e) => e.paeckliId));
@@ -43,24 +95,41 @@ export function pickOne(
   return top[Math.min(Math.floor(rng() * top.length), top.length - 1)];
 }
 
+const randomOf = <T>(items: T[], rng: () => number): T | null =>
+  items.length === 0 ? null : items[Math.min(Math.floor(rng() * items.length), items.length - 1)];
+
 /**
  * FR-25/27: 1 red + 2 green if a duel is allowed, otherwise 3 green.
  * Falls back to green if the red pool is empty. May return fewer than 3
- * if the pool is nearly empty.
+ * if the pool is nearly empty. At most one eligible `pinned` Päckli takes a
+ * slot of its color first (a pinned red the red slot, a pinned green one
+ * green slot); the other slots are drawn as before, without further pinned ones.
  */
 export async function drawOffer(
   ctx: QueryCtx,
   duelAllowed: boolean,
   seen: Set<Id<"paeckli">>,
+  eligibility: Eligibility,
+  rng: () => number = Math.random,
 ): Promise<Doc<"paeckli">[]> {
-  const greens = await availablePaeckli(ctx, "green");
+  const eligible = async (color: Color) => (await availablePaeckli(ctx, color)).filter((p) => isEligible(p, eligibility));
+  const greens = await eligible("green");
+  const reds = duelAllowed ? await eligible("red") : [];
   const chosen: Doc<"paeckli">[] = [];
-  if (duelAllowed) {
-    const red = pickOne(await availablePaeckli(ctx, "red"), seen, chosen);
+
+  const pinnedRed = randomOf(reds.filter((p) => p.pinned), rng);
+  if (pinnedRed) chosen.push(pinnedRed);
+  else {
+    const red = pickOne(reds.filter((p) => !p.pinned), seen, chosen, rng);
     if (red) chosen.push(red);
   }
+  if (!pinnedRed) {
+    const pinnedGreen = randomOf(greens.filter((p) => p.pinned), rng);
+    if (pinnedGreen) chosen.push(pinnedGreen);
+  }
+  const unpinnedGreens = greens.filter((p) => !p.pinned);
   while (chosen.length < 3) {
-    const green = pickOne(greens, seen, chosen);
+    const green = pickOne(unpinnedGreens, seen, chosen, rng);
     if (!green) break;
     chosen.push(green);
   }
@@ -98,5 +167,6 @@ export function paeckliSummary(p: Doc<"paeckli">) {
     topic: p.topic,
     value: p.value,
     location: p.location ?? null,
+    material: p.material ?? null,
   };
 }

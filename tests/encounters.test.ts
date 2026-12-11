@@ -36,7 +36,7 @@ describe("offers and duel permission (FR-25/26, acceptance 2, 3, 5)", () => {
     const s = await running();
     const offer = await s.t.mutation(api.challenge.createOffer, { sessionToken: s.a1.token, targetId: s.b1.id });
     if (!offer.ok) throw new Error();
-    for (const p of offer.paeckli) expect(Object.keys(p).sort()).toEqual(["color", "location", "paeckliId", "topic", "value"]);
+    for (const p of offer.paeckli) expect(Object.keys(p).sort()).toEqual(["color", "location", "material", "paeckliId", "topic", "value"]);
     expect(new Set(offer.paeckli.map((p) => p.topic)).size).toBe(3); // FR-27: distinct topics where possible
   });
 

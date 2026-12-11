@@ -22,7 +22,18 @@ export const DEFAULT_TEMPLATES = {
 
 export type FeedVars = Partial<
   Record<
-    "a" | "b" | "familyA" | "familyB" | "value" | "answer" | "winner" | "loser" | "winnerFamily" | "loserFamily" | "title",
+    | "a"
+    | "b"
+    | "familyA"
+    | "familyB"
+    | "value"
+    | "answer"
+    | "winner"
+    | "loser"
+    | "winnerFamily"
+    | "loserFamily"
+    | "title"
+    | "solution",
     string | number
   >
 >;

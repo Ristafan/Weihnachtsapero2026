@@ -15,7 +15,7 @@ import type { Mine } from "../PlayerApp";
 type Active = Extract<NonNullable<Mine["open"]>, { state: "ACTIVE" }>;
 type Confirm = "lost" | "abort" | "sendBack" | null;
 
-const ANSWER_MAX = 60;
+const ANSWER_MAX = 100;
 
 /** Both phones: the unwrapped Päckli, send back (once), results, abort (§5.6). */
 export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: string; encounter: Active }) {
@@ -63,14 +63,24 @@ export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: str
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-pine/60">{p.topic}</p>
         <h2 className="mt-1 text-[1.9rem] font-extrabold leading-[1.05] tracking-tight">{p.title}</h2>
         <p className="mt-3 whitespace-pre-line text-xl leading-snug">{p.instructions}</p>
+        {p.goal && <p className="mt-3 text-xl font-bold leading-snug">{p.goal}</p>}
+        {p.requiresAnswer && (
+          <p className="mt-3 text-lg leading-snug">
+            Zum Abschliessen tippt ihr gemeinsam eure Antwort ein: {p.answerPrompt ?? "Eure Antwort"}
+          </p>
+        )}
+        {p.photoUrl && (
+          <img src={p.photoUrl} alt="Foto zum Päckli" className="mt-4 max-h-[55dvh] w-full rounded-xl bg-pine/10 object-contain" />
+        )}
         {p.location && (
           <p className="mt-3 flex items-center gap-1.5 text-lg font-semibold">
             <PinIcon className="h-5 w-5" /> {p.location}
           </p>
         )}
+        {p.material && <p className="mt-2 text-lg">Material: {p.material}</p>}
       </article>
 
-      {!isRed && p.requiresAnswer && (
+      {p.requiresAnswer && (
         <label className="flex flex-col gap-2">
           <span className="eyebrow">{p.answerPrompt ?? "Eure Antwort"}</span>
           <input
@@ -89,9 +99,12 @@ export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: str
 
       <div className="mt-auto flex flex-col gap-3">
         {isRed ? (
-          <Button onClick={() => setConfirm("lost")} disabled={pending}>
-            Ich habe verloren
-          </Button>
+          <>
+            <Button onClick={() => setConfirm("lost")} disabled={pending || answerMissing}>
+              Ich habe verloren
+            </Button>
+            {answerMissing && <p className="-mt-1 text-center text-sm opacity-75">Tragt zuerst eure Antwort ein.</p>}
+          </>
         ) : (
           <>
             <Button
@@ -133,7 +146,7 @@ export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: str
           title="Hast du wirklich verloren?"
           confirmLabel="Ja, ich habe verloren"
           pending={pending}
-          onConfirm={() => closeAfter(() => run(() => iLost(args)))}
+          onConfirm={() => closeAfter(() => run(() => iLost({ ...args, answer: answer.trim() || undefined })))}
           onCancel={() => setConfirm(null)}
         >
           <p>

@@ -118,7 +118,7 @@ const pending: Extract<NonNullable<Mine["open"]>, { state: "PENDING" }> = {
   state: "PENDING",
   role: "target",
   other: { playerId: id("g-Mirjam"), name: "Mirjam", familyName: "Familie Gelb", colorKey: "gelb", photoUrl: SAMPLE_PHOTO },
-  paeckli: { color: "red", topic: "Sprache", value: 2, location: null },
+  paeckli: { color: "red", topic: "Sprache", value: 2, location: null, material: null },
   expiresAt: now + 84_000,
 };
 
@@ -132,10 +132,13 @@ const active: Extract<NonNullable<Mine["open"]>, { state: "ACTIVE" }> = {
     topic: "Debatte",
     value: 3,
     location: "Klavier",
+    material: null,
+    goal: "Geschafft, wenn ihr euch einig seid.",
     title: "Der schlimmste Weihnachtssong",
     instructions: "Einigt euch auf den schlimmsten Weihnachtssong aller Zeiten. Ihr müsst beide wirklich dahinterstehen.",
     requiresAnswer: true,
     answerPrompt: "Welcher Song?",
+    photoUrl: null,
   },
   sentBack: false,
   iVotedAbort: false,

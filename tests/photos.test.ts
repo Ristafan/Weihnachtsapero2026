@@ -122,3 +122,52 @@ describe("profile photos (FR-57)", () => {
     expect(await s.fileExists(b)).toBe(false);
   });
 });
+
+describe("Päckli photos", () => {
+  test("only the two players of an ACTIVE encounter get the URL; import keeps it; replacing deletes the old file", async () => {
+    const s = await withPlayers();
+    await s.t.run(async (ctx) => {
+      await ctx.db.insert("paeckli", {
+        key: "jahr-1",
+        color: "green",
+        topic: "Jahr",
+        value: 2,
+        title: "Welches Jahr?",
+        instructions: "Schätzt das Jahr.",
+        requiresAnswer: false,
+        enabled: true,
+        useCount: 0,
+      });
+    });
+    const paeckliId = (await s.t.run((ctx) => ctx.db.query("paeckli").first()))!._id;
+    const first = await s.upload();
+    expect(await s.t.mutation(api.paeckli.setPhoto, { adminToken: s.adminToken, paeckliId, storageId: first })).toEqual({ ok: true });
+
+    // A re-import of the JSON doesn't drop the photo.
+    await s.t.mutation(api.paeckli.importJson, {
+      adminToken: s.adminToken,
+      paeckli: [{ id: "jahr-1", color: "green", topic: "Jahr", value: 2, title: "Welches Jahr?", instructions: "Neu." }],
+    });
+    expect((await s.t.query(api.paeckli.list, { adminToken: s.adminToken }))[0].photoUrl).toEqual(expect.any(String));
+
+    await s.setPhase("RUNNING");
+    const offer = await s.t.mutation(api.challenge.createOffer, { sessionToken: s.a1.token, targetId: s.b1.id });
+    expect(JSON.stringify(offer)).not.toContain("http");
+    const encounterId = await s.requestFrom(s.a1, s.b1);
+    const pending = await s.t.query(api.encounters.mine, { sessionToken: s.b1.token });
+    expect(JSON.stringify(pending!.open)).not.toContain("http");
+    expect(JSON.stringify(await s.t.query(api.tv.state, {}))).not.toContain("api/storage");
+
+    await s.t.mutation(api.encounters.accept, { sessionToken: s.b1.token, encounterId });
+    for (const token of [s.a1.token, s.b1.token]) {
+      const open = (await s.t.query(api.encounters.mine, { sessionToken: token }))!.open;
+      expect(open?.state === "ACTIVE" && open.paeckli.photoUrl).toEqual(expect.any(String));
+    }
+
+    const second = await s.upload("image/png");
+    await s.t.mutation(api.paeckli.setPhoto, { adminToken: s.adminToken, paeckliId, storageId: second });
+    expect(await s.fileExists(first)).toBe(false);
+    expect(await s.t.mutation(api.paeckli.removePhoto, { adminToken: s.adminToken, paeckliId })).toEqual({ ok: true });
+    expect(await s.fileExists(second)).toBe(false);
+  });
+});

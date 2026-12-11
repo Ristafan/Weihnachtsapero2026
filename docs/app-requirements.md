@@ -113,7 +113,7 @@ LOBBY → RUNNING → COUNTDOWN → FAMILIENRUNDE → FINISHED
   - the phase is RUNNING;
   - both families are duel-unlocked (FR-15);
   - the target's family points ≥ the challenger's family points.
-- **FR-27 Draw:** random among enabled Päckli of the needed color. Prefer Päckli that neither player has had before. Avoid the same topic twice in one offer where possible. Respect `maxUses`.
+- **FR-27 Draw:** random among enabled Päckli of the needed color. Prefer Päckli that neither player has had before. Avoid the same topic twice in one offer where possible. Respect `maxUses`, `pinned`, `oncePerPlayer` and `exclusive` (§6).
 **Request**
  
 - **FR-28** The challenger picks one Päckli → an encounter is created in state `PENDING`:
@@ -126,8 +126,8 @@ LOBBY → RUNNING → COUNTDOWN → FAMILIENRUNDE → FINISHED
  
 - On accept → `ACTIVE`. **Both** phones show the unwrapped Päckli: title, instructions, location (if any), the answer field (if required) and the result controls.
 - **Send back (once per encounter):** either player taps "Passt gerade nicht". The server swaps in another Päckli of the **same color and same value** (fallback: same color, nearest value) and both phones show the new one. No re-acceptance is needed. A second send-back is not possible.
-- **Result, green Päckli:** either player taps **Geschafft** or **Nicht geschafft**. If `requiresAnswer`, the answer field (max 60 characters) must be filled before "Geschafft". The first tap wins; the result is idempotent (double taps are ignored).
-- **Result, red Päckli:** each phone shows **Ich habe verloren**. The first player to tap is the loser, the other is the winner (with a confirm dialog). There is no draw option; the players replay until there is a winner.
+- **Result, green Päckli:** either player taps **Geschafft** or **Nicht geschafft**. If `requiresAnswer`, the answer field (max 100 characters) must be filled before "Geschafft". The first tap wins; the result is idempotent (double taps are ignored).
+- **Result, red Päckli:** each phone shows **Ich habe verloren**. The first player to tap is the loser, the other is the winner (with a confirm dialog). There is no draw option; the players replay until there is a winner. If `requiresAnswer`, the answer must be filled in before "Ich habe verloren" and is available as `{answer}` in `feedWin`.
 - **Abort:**
   - green: either player can abort at once;
   - red: both players must tap "Abbrechen".
@@ -193,7 +193,7 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
 ### 5.10 Feed
  
 - **FR-39 Event types:** game started, encounter completed (green success, green fail, red win), family renamed, hat changed, player gone, countdown started, Familienrunde result, game finished.
-- **FR-40 Templates:** each Päckli may define its own templates (`feedSuccess`, `feedFail`, `feedWin`); otherwise defaults are used. Placeholders: `{a}` `{b}` (player names), `{familyA}` `{familyB}`, `{value}`, `{answer}`, `{winner}` `{loser}`, `{winnerFamily}` `{loserFamily}`. Examples:
+- **FR-40 Templates:** each Päckli may define its own templates (`feedSuccess`, `feedFail`, `feedWin`); otherwise defaults are used. Placeholders: `{a}` `{b}` (player names), `{familyA}` `{familyB}`, `{value}`, `{answer}`, `{winner}` `{loser}`, `{winnerFamily}` `{loserFamily}`, `{solution}`. Examples:
   - green with answer: „{a} ({familyA}) und {b} ({familyB}) sind sich einig: «{answer}» ist der schlimmste Weihnachtssong aller Zeiten. +{value} für beide."
   - default red: „{winner} ({winnerFamily}) besiegt {loser} im Duell und klaut {loserFamily} {value} Punkte."
   - default green fail: „{a} und {b} sind an «{title}» gescheitert."
@@ -272,6 +272,15 @@ The content is written in a separate step. The app must work with ~40–80 Päck
 - `color`: `green` | `red`. `value`: points (green) or stake (red), suggested range 1–3.
 - `location`: optional hint, e.g. "Duft-Set", "Garage", "Klavier". The traditional scent set is used through Päckli with `location: "Duft-Set"`.
 - `maxUses`: optional cap for Päckli that rely on limited material.
+- **Added 11 Dec 2026 (all optional; Päckli without them behave as before):**
+  - `goal`: completion condition, shown on the opened Päckli under `instructions`.
+  - `material`: what the players need and where to get it. Shown before opening (offer, request) and on the opened Päckli.
+  - `solution`: answer of estimate and quiz Päckli. Sent to the phones only after the encounter is COMPLETED; the result toast then stays open with a button "Lösung zeigen". Feed placeholder `{solution}`.
+  - `pinned`: always in the offer when eligible; at most one pinned Päckli per offer (random). A pinned green takes one green slot, a pinned red the red slot.
+  - `oncePerPlayer`: a pair is eligible only if at least one of the two has not yet completed it successfully (green "Geschafft" or a finished duel; failed, declined, sent-back or voided attempts don't count).
+  - `exclusive`: at most one open (PENDING or ACTIVE) encounter with this Päckli. Locked from the request until it ends or is sent back; not drawn while locked; choosing it from an older offer is refused ("Dieses Päckli ist gerade besetzt – wähle ein anderes."); send back skips it. Checked in the request transaction.
+  - If `requiresAnswer`, the opened Päckli shows "Zum Abschliessen tippt ihr gemeinsam eure Antwort ein: {answerPrompt}". `requiresAnswer` is allowed for red Päckli too.
+- **Photo (added 11 Dec 2026):** a Päckli may have one photo (e.g. "guess the year"). It is not part of the JSON: the admin uploads it in the Päckli list (resized on the device to ≤ 1600 px). Re-imports and the game reset keep it. Its URL is sent only to the two players of an accepted (ACTIVE) encounter: never in offers, requests, the TV or to anyone else.
 ## 7. Data model (suggestion)
  
 - **Game** (singleton): phase, familyCount, countdownEndsAt, familienrundePointsTable, finaleRevealStep, settings.

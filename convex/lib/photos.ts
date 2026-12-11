@@ -9,11 +9,14 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 export const MAX_PHOTO_BYTES = 400_000;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+/** Päckli photos (e.g. "guess the year") are shown large: the admin client sends ≤ 1600 px JPEGs. */
+export const MAX_PAECKLI_PHOTO_BYTES = 2_000_000;
+
 /** Checks an uploaded file; deletes it if it isn't an acceptable image. */
-export async function acceptUpload(ctx: MutationCtx, storageId: Id<"_storage">): Promise<boolean> {
+export async function acceptUpload(ctx: MutationCtx, storageId: Id<"_storage">, maxBytes = MAX_PHOTO_BYTES): Promise<boolean> {
   const meta = await ctx.db.system.get("_storage", storageId);
   if (!meta) return false;
-  const ok = meta.size > 0 && meta.size <= MAX_PHOTO_BYTES && ALLOWED_TYPES.has(meta.contentType ?? "");
+  const ok = meta.size > 0 && meta.size <= maxBytes && ALLOWED_TYPES.has(meta.contentType ?? "");
   if (!ok) await ctx.storage.delete(storageId);
   return ok;
 }
