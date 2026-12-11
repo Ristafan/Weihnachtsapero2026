@@ -2,14 +2,17 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { useState, type ChangeEvent } from "react";
 import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import sample from "../../scripts/paeckli.sample.json";
 import { valueText } from "../lib/format";
+import { prepareLargePhoto } from "../lib/photo";
 
 type Input = FunctionArgs<typeof api.paeckli.importJson>["paeckli"][number];
 
 const FIELDS = [
   "id", "color", "topic", "value", "title", "instructions", "location", "requiresAnswer",
   "answerPrompt", "feedSuccess", "feedFail", "feedWin", "maxUses", "enabled",
+  "goal", "material", "solution", "pinned", "oncePerPlayer", "exclusive",
 ] as const;
 
 /** Keeps only the fields of spec §6, so extra notes in the file don't break the import. */
@@ -28,6 +31,10 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
   const list = useQuery(api.paeckli.list, { adminToken });
   const importJson = useMutation(api.paeckli.importJson);
   const setEnabled = useMutation(api.paeckli.setEnabled);
+  const generatePhotoUploadUrl = useMutation(api.paeckli.generatePhotoUploadUrl);
+  const setPhoto = useMutation(api.paeckli.setPhoto);
+  const removePhoto = useMutation(api.paeckli.removePhoto);
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const [showList, setShowList] = useState(false);
@@ -42,6 +49,35 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
       setMessage(["Die Datei passt nicht zum Päckli-Format.", e instanceof Error ? e.message : String(e)]);
     } finally {
       setPending(false);
+    }
+  }
+
+  /** Resizes on this device, uploads, then attaches the file to the Päckli. */
+  async function onPhoto(paeckliId: Id<"paeckli">, e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoBusy(paeckliId);
+    setMessage(null);
+    try {
+      let blob: Blob;
+      try {
+        blob = await prepareLargePhoto(file);
+      } catch {
+        setMessage(["Dieses Bild können wir nicht lesen."]);
+        return;
+      }
+      const { uploadUrl } = await generatePhotoUploadUrl({ adminToken });
+      const response = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+      if (!response.ok) {
+        setMessage(["Hochladen hat nicht geklappt. Bitte nochmals versuchen."]);
+        return;
+      }
+      const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
+      const saved = await setPhoto({ adminToken, paeckliId, storageId });
+      setMessage([saved.ok ? "Foto gespeichert." : "Dieses Bild können wir nicht verwenden."]);
+    } finally {
+      setPhotoBusy(null);
     }
   }
 
@@ -103,7 +139,31 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
                 <strong>{p.title}</strong> · {p.topic} · {valueText(p.color, p.value)}
                 {p.location && ` · ${p.location}`}
                 <br />
+                {p.material && `Material: ${p.material} · `}
                 {p.useCount}× gespielt{p.maxUses !== null && ` von max. ${p.maxUses}`}
+                {p.flags.length > 0 && ` · ${p.flags.join(", ")}`}
+                <span className="mt-2 flex flex-wrap items-center gap-2">
+                  {p.photoUrl && <img src={p.photoUrl} alt="" className="h-16 w-16 rounded-lg object-cover" />}
+                  <label className="flex min-h-12 cursor-pointer items-center rounded-xl border-2 border-cream/40 px-3 text-base font-bold">
+                    {photoBusy === p.paeckliId ? "Einen Moment …" : p.photoUrl ? "Foto ersetzen" : "Foto hinzufügen"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={photoBusy !== null}
+                      onChange={(e) => onPhoto(p.paeckliId, e)}
+                    />
+                  </label>
+                  {p.photoUrl && (
+                    <button
+                      disabled={photoBusy !== null}
+                      onClick={() => removePhoto({ adminToken, paeckliId: p.paeckliId })}
+                      className="min-h-12 rounded-xl border-2 border-cream/40 px-3 text-base font-bold"
+                    >
+                      Foto entfernen
+                    </button>
+                  )}
+                </span>
               </span>
               <button
                 onClick={() => setEnabled({ adminToken, paeckliId: p.paeckliId, enabled: !p.enabled })}

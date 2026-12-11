@@ -103,8 +103,17 @@ export default defineSchema({
     feedFail: v.optional(v.string()),
     feedWin: v.optional(v.string()),
     maxUses: v.optional(v.number()),
+    goal: v.optional(v.string()), // completion condition, under the instructions
+    material: v.optional(v.string()), // shown before opening, so players can decline
+    solution: v.optional(v.string()), // only after COMPLETED, behind "Lösung zeigen"
+    pinned: v.optional(v.boolean()), // always in the offer when eligible (max one per offer)
+    oncePerPlayer: v.optional(v.boolean()), // eligible only if one of the two hasn't completed it
+    exclusive: v.optional(v.boolean()), // at most one open (PENDING/ACTIVE) encounter at a time
     enabled: v.boolean(),
     useCount: v.number(),
+    // Optional photo (e.g. "guess the year"). Uploaded by the admin, kept across
+    // imports and resets; its URL only reaches the two players of an ACTIVE encounter.
+    photoId: v.optional(v.id("_storage")),
   })
     .index("by_key", ["key"])
     .index("by_color_enabled", ["color", "enabled"]),

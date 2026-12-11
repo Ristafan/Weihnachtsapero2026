@@ -1,7 +1,7 @@
 import { paeckliKind, valueText, type PaeckliColor } from "../lib/format";
 import { PinIcon } from "./Icons";
 
-type Summary = { color: PaeckliColor; topic: string; value: number; location: string | null };
+type Summary = { color: PaeckliColor; topic: string; value: number; location: string | null; material?: string | null };
 
 const BOX = { red: "#c8102e", green: "#1f8a4c" } as const;
 const SHADE = { red: "#8e0b21", green: "#145c33" } as const;
@@ -28,7 +28,7 @@ export function GiftBox({ color, className = "h-20 w-20" }: { color: PaeckliColo
   );
 }
 
-/** A Päckli as shown before unwrapping: color, topic, value, location (FR-25). */
+/** A Päckli as shown before unwrapping: color, topic, value, location, material (FR-25). */
 export function PaeckliBox({ paeckli, size = "md" }: { paeckli: Summary; size?: "md" | "lg" }) {
   return (
     <div className="flex items-center gap-4">
@@ -48,6 +48,7 @@ export function PaeckliBox({ paeckli, size = "md" }: { paeckli: Summary; size?: 
             <PinIcon /> {paeckli.location}
           </span>
         )}
+        {paeckli.material && <span className="mt-0.5 text-base opacity-80">Material: {paeckli.material}</span>}
       </div>
     </div>
   );

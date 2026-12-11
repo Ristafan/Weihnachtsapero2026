@@ -109,7 +109,7 @@ describe("green results (§5.8)", () => {
     await expectLedgerMatchesTotals(s);
   });
 
-  test("requiresAnswer: Geschafft needs an answer (max 60 chars) and it lands in the feed", async () => {
+  test("requiresAnswer: Geschafft needs an answer (max 100 chars) and it lands in the feed", async () => {
     const s = await running([
       {
         key: "song",
@@ -128,7 +128,7 @@ describe("green results (§5.8)", () => {
     const long = "Last Christmas ".repeat(10);
     await s.t.mutation(api.encounters.greenResult, { sessionToken: s.a1.token, encounterId: e, success: true, answer: long });
     const stored = (await s.encounter(e)).answer!;
-    expect(stored.length).toBeLessThanOrEqual(60);
+    expect(stored.length).toBe(100);
     const line = (await s.feed()).find((f) => f.type === "green_success")!;
     expect(line.text).toBe(`A1 (Familie Blau) und B1 (Familie Gelb) sind sich einig: «${stored}». +3 für beide.`);
     expect(line.familyIds.sort()).toEqual([s.a1.familyId, s.b1.familyId].sort());

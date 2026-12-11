@@ -7,14 +7,14 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { getPlayerBySession, requireAdmin, requirePlayer } from "./lib/auth";
-import { availablePaeckli, isUsable, pickReplacement, seenPaeckli } from "./lib/draw";
+import { availablePaeckli, eligibilityFor, ineligibleReason, isEligible, pickReplacement, seenPaeckli } from "./lib/draw";
 import { DEFAULT_TEMPLATES, addFeed, render } from "./lib/feed";
 import { ensureGame, getGame } from "./lib/game";
 import { photoUrlOf } from "./lib/photos";
 import { addPoints } from "./lib/points";
 import { checkChallenge, encountersOf } from "./lib/rules";
 
-export const ANSWER_MAX_LENGTH = 60;
+export const ANSWER_MAX_LENGTH = 100;
 
 type FinalState = "COMPLETED" | "ABORTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
 
@@ -128,7 +128,12 @@ export const request = mutation({
     if (!check.ok) return fail(check.reason);
 
     const paeckli = await ctx.db.get("paeckli", args.paeckliId);
-    if (!paeckli || !isUsable(paeckli)) return fail("paeckli_unavailable");
+    if (!paeckli) return fail("paeckli_unavailable");
+    // `exclusive` / `oncePerPlayer`: checked and locked in this transaction (the
+    // new PENDING encounter is the lock), so concurrent picks can't both pass.
+    const pairEncounters = [...(await encountersOf(ctx, me._id)), ...(await encountersOf(ctx, offer.targetId))];
+    const unavailable = ineligibleReason(paeckli, await eligibilityFor(ctx, pairEncounters, me._id, offer.targetId));
+    if (unavailable) return fail(unavailable);
     if (paeckli.color === "red" && !check.duelAllowed) return fail("duel_not_allowed"); // §6.3
 
     const encounterId = await ctx.db.insert("encounters", {
@@ -230,11 +235,14 @@ export const sendBack = mutation({
     const { encounter } = loaded;
     if (encounter.sentBack) return fail("already_sent_back");
 
-    const seen = seenPaeckli([
+    const pairEncounters = [
       ...(await encountersOf(ctx, encounter.challengerId)),
       ...(await encountersOf(ctx, encounter.targetId)),
-    ]);
-    const replacement = pickReplacement(await availablePaeckli(ctx, encounter.color), encounter, seen);
+    ];
+    const seen = seenPaeckli(pairEncounters);
+    const eligibility = await eligibilityFor(ctx, pairEncounters, encounter.challengerId, encounter.targetId);
+    const pool = (await availablePaeckli(ctx, encounter.color)).filter((p) => isEligible(p, eligibility));
+    const replacement = pickReplacement(pool, encounter, seen);
     if (!replacement) return fail("no_replacement");
 
     await ctx.db.patch("encounters", encounter._id, {
@@ -289,7 +297,13 @@ async function completeGreen(
     : (paeckli?.feedFail ?? DEFAULT_TEMPLATES.feedFail);
   await addFeed(ctx, {
     type: success ? "green_success" : "green_fail",
-    text: render(template, { ...names, value: encounter.value, title: paeckli?.title ?? "", answer: answer ?? "" }),
+    text: render(template, {
+      ...names,
+      value: encounter.value,
+      title: paeckli?.title ?? "",
+      answer: answer ?? "",
+      solution: paeckli?.solution ?? "",
+    }),
     familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
     playerIds: [encounter.challengerId, encounter.targetId],
     actorId,
@@ -297,14 +311,20 @@ async function completeGreen(
 }
 
 /** Completes a red encounter: winner +s, winner's family +s, loser's family −s, feed event. */
-async function completeRed(ctx: MutationCtx, encounter: Doc<"encounters">, loserId: Id<"players">, actorId?: Id<"players">) {
+async function completeRed(
+  ctx: MutationCtx,
+  encounter: Doc<"encounters">,
+  loserId: Id<"players">,
+  actorId?: Id<"players">,
+  answer?: string,
+) {
   const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
   const loserIsChallenger = encounter.challengerId === loserId;
   const winnerId = loserIsChallenger ? encounter.targetId : encounter.challengerId;
   const winnerFamilyId = loserIsChallenger ? encounter.targetFamilyId : encounter.challengerFamilyId;
   const loserFamilyId = loserIsChallenger ? encounter.challengerFamilyId : encounter.targetFamilyId;
 
-  await ctx.db.patch("encounters", encounter._id, { result: "win", winnerId, loserId });
+  await ctx.db.patch("encounters", encounter._id, { result: "win", winnerId, loserId, answer });
   await finish(ctx, encounter, "COMPLETED");
 
   const s = encounter.value;
@@ -336,6 +356,8 @@ async function completeRed(ctx: MutationCtx, encounter: Doc<"encounters">, loser
       loser: loser?.name ?? "?",
       winnerFamily: winnerFamily?.name ?? "?",
       loserFamily: loserFamily?.name ?? "?",
+      answer: answer ?? "",
+      solution: paeckli?.solution ?? "",
     }),
     familyIds: [encounter.challengerFamilyId, encounter.targetFamilyId],
     playerIds: [encounter.challengerId, encounter.targetId],
@@ -368,13 +390,16 @@ export const greenResult = mutation({
 
 /** Red: the caller is the loser, the other player wins the stake (§5.6, §5.8). */
 export const iLost = mutation({
-  args: { sessionToken: v.string(), encounterId: v.id("encounters") },
+  args: { sessionToken: v.string(), encounterId: v.id("encounters"), answer: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const loaded = await loadActive(ctx, args.sessionToken, args.encounterId);
     if ("error" in loaded) return loaded.error;
     const { encounter, me } = loaded;
     if (encounter.color !== "red") return fail("wrong_color");
-    await completeRed(ctx, encounter, me._id, me._id);
+    const paeckli = await ctx.db.get("paeckli", encounter.paeckliId);
+    const answer = args.answer?.trim().slice(0, ANSWER_MAX_LENGTH) || undefined;
+    if (paeckli?.requiresAnswer && !answer) return fail("answer_required");
+    await completeRed(ctx, encounter, me._id, me._id, answer);
     return OK;
   },
 });
@@ -547,7 +572,13 @@ export const mine = query({
       if (e && p && (e.state === "PENDING" || e.state === "ACTIVE")) {
         const role = e.challengerId === me._id ? ("challenger" as const) : ("target" as const);
         const other = await describeOther(role === "challenger" ? e.targetId : e.challengerId);
-        const summary = { color: p.color, topic: p.topic, value: e.value, location: p.location ?? null };
+        const summary = {
+          color: p.color,
+          topic: p.topic,
+          value: e.value,
+          location: p.location ?? null,
+          material: p.material ?? null,
+        };
         open =
           e.state === "PENDING"
             ? {
@@ -567,8 +598,11 @@ export const mine = query({
                   ...summary,
                   title: p.title,
                   instructions: p.instructions,
+                  goal: p.goal ?? null,
                   requiresAnswer: p.requiresAnswer,
                   answerPrompt: p.answerPrompt ?? null,
+                  // Only here, once accepted: offers, requests and the TV never carry it.
+                  photoUrl: p.photoId ? await ctx.storage.getUrl(p.photoId) : null,
                 },
                 sentBack: e.sentBack,
                 iVotedAbort: e.abortVotes.includes(me._id),
@@ -591,6 +625,8 @@ export const mine = query({
         value: latest.value,
         result: latest.result ?? null,
         iWon: latest.winnerId === me._id,
+        // Only once the result is in (never before), behind "Lösung zeigen".
+        solution: latest.state === "COMPLETED" ? ((await ctx.db.get("paeckli", latest.paeckliId))?.solution ?? null) : null,
         otherName: (await describeOther(role === "challenger" ? latest.targetId : latest.challengerId)).name,
       };
     }
