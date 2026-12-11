@@ -560,6 +560,7 @@ export const mine = query({
         playerId,
         name: other?.name ?? "?",
         photoUrl: await photoUrlOf(ctx, other),
+        ageGroup: other?.ageGroup ?? null,
         familyName: family?.name ?? "",
         colorKey: family?.colorKey ?? "blau",
       };

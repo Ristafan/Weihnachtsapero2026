@@ -94,6 +94,7 @@ function Podium({ players, fromPlace }: { players: PodiumPlayer[]; fromPlace: nu
                         size={200}
                         hat={place === 1}
                         photoUrl={p.photoUrl}
+                        age={p.ageGroup}
                         className={place === 1 ? "h-[5.2em] w-auto" : "h-[4em] w-auto"}
                       />
                       <p className={`font-display truncate font-extrabold leading-none tracking-tight ${place === 1 ? "text-[1.7em]" : "text-[1.3em]"}`}>{p.name}</p>

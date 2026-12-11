@@ -48,6 +48,7 @@ export const list = query({
           playerId: m._id,
           name: m.name,
           photoUrl: await photoUrlOf(ctx, m),
+          ageGroup: m.ageGroup,
           state: (isBusy(m)
             ? "busy"
             : !eligibleByRound(played, round, m._id)

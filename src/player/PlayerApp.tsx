@@ -94,6 +94,7 @@ function LoggedIn({ sessionToken, me }: { sessionToken: string; me: Me }) {
           sessionToken={sessionToken}
           playerId={me.playerId}
           photoUrl={me.photoUrl}
+          age={me.ageGroup}
           sweater={me.family ? familyColor(me.family.colorKey).hex : "#2F6FDB"}
           onClose={() => setPhotoOpen(false)}
         />
@@ -131,7 +132,7 @@ export function PlayerShell({
             className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left active:bg-cream/5"
           >
             <span className="relative flex h-11 w-11 shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light ring-2" style={{ ["--tw-ring-color" as string]: color?.hex }}>
-              <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={40} bust photoUrl={me.photoUrl} />
+              <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={40} bust photoUrl={me.photoUrl} age={me.ageGroup} />
             </span>
             <span className="min-w-0 flex-1 leading-tight">
               <span className="font-display block truncate text-lg font-bold">{me.name}</span>

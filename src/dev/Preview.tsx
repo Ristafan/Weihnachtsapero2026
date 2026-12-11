@@ -19,6 +19,8 @@ import { PlayerShell, type Me, type Mine, type Tab } from "../player/PlayerApp";
 
 // Sample ids: plain strings standing in for Convex ids.
 const id = (s: string) => s as never;
+const AGES = ["u30", "30-49", "50plus"] as const;
+const ageOf = (i: number) => AGES[i % AGES.length];
 
 
 const now = Date.now();
@@ -30,6 +32,7 @@ const sampleMe: Me = {
   playerId: id("p-anna"),
   name: "Anna",
   photoUrl: SAMPLE_PHOTO,
+  ageGroup: "30-49",
   status: "active",
   isLeader: true,
   leaderSince: now - 2 * min,
@@ -43,6 +46,7 @@ const sampleMe: Me = {
     isMe: i === 0,
     hasHat: i === 2,
     photoUrl: i === 0 || i === 3 ? SAMPLE_PHOTO : null,
+    ageGroup: ageOf(i + 1),
   })),
 };
 
@@ -53,21 +57,21 @@ const sampleFeed: FeedItem[] = [
       type: "family_renamed",
       text: "Familie Blau heisst jetzt «Die Elche».",
       createdAt: now - 48 * min,
-      actor: { playerId: id("p-beat"), name: "Beat", colorKey: "blau", isMe: false, photoUrl: null },
+      actor: { playerId: id("p-beat"), name: "Beat", colorKey: "blau", isMe: false, photoUrl: null, ageGroup: "50plus" },
     },
     {
       feedId: id("f3"),
       type: "green_success",
       text: "Anna (Die Elche) und Mirjam (Familie Gelb) sind sich einig: «Last Christmas» ist der schlimmste Weihnachtssong aller Zeiten. +3 für beide.",
       createdAt: now - 31 * min,
-      actor: { playerId: id("p-anna"), name: "Anna", colorKey: "blau", isMe: true, photoUrl: SAMPLE_PHOTO },
+      actor: { playerId: id("p-anna"), name: "Anna", colorKey: "blau", isMe: true, photoUrl: SAMPLE_PHOTO, ageGroup: "30-49" },
     },
     {
       feedId: id("f4"),
       type: "red_win",
       text: "Corinne (Die Elche) besiegt Thomas im Duell und klaut Familie Pink 2 Punkte.",
       createdAt: now - 17 * min,
-      actor: { playerId: id("p-thomas"), name: "Thomas", colorKey: "pink", isMe: false, photoUrl: null },
+      actor: { playerId: id("p-thomas"), name: "Thomas", colorKey: "pink", isMe: false, photoUrl: null, ageGroup: "50plus" },
     },
     {
       feedId: id("f5"),
@@ -81,7 +85,7 @@ const sampleFeed: FeedItem[] = [
       type: "green_fail",
       text: "Dänu und Lukas sind an «Rentier-Balance» gescheitert.",
       createdAt: now - 4 * min,
-      actor: { playerId: id("p-dänu"), name: "Dänu", colorKey: "blau", isMe: false, photoUrl: null },
+      actor: { playerId: id("p-dänu"), name: "Dänu", colorKey: "blau", isMe: false, photoUrl: null, ageGroup: "50plus" },
     },
 ];
 
@@ -99,6 +103,7 @@ const sampleList: ChallengeList = {
         playerId: id(`g-${n}`),
         name: n,
         photoUrl: i === 1 ? SAMPLE_PHOTO : null,
+        ageGroup: ageOf(i),
         state: (["available", "generation", "grey", "busy", "available"] as const)[i],
       })),
     },
@@ -107,7 +112,7 @@ const sampleList: ChallengeList = {
       name: "Die Rentiere",
       colorKey: "pink",
       round: 1,
-      members: ["Thomas", "Ueli", "Yvonne"].map((n) => ({ playerId: id(`k-${n}`), name: n, photoUrl: null, state: "available" as const })),
+      members: ["Thomas", "Ueli", "Yvonne"].map((n, i) => ({ playerId: id(`k-${n}`), name: n, photoUrl: null, ageGroup: ageOf(i), state: "available" as const })),
     },
     { familyId: id("fam-orange"), name: "Familie Orange", colorKey: "orange", round: 1, members: [] },
   ],
@@ -117,7 +122,7 @@ const pending: Extract<NonNullable<Mine["open"]>, { state: "PENDING" }> = {
   encounterId: id("e1"),
   state: "PENDING",
   role: "target",
-  other: { playerId: id("g-Mirjam"), name: "Mirjam", familyName: "Familie Gelb", colorKey: "gelb", photoUrl: SAMPLE_PHOTO },
+  other: { playerId: id("g-Mirjam"), name: "Mirjam", familyName: "Familie Gelb", colorKey: "gelb", photoUrl: SAMPLE_PHOTO, ageGroup: "u30" },
   paeckli: { color: "red", topic: "Sprache", value: 2, location: null, material: null },
   expiresAt: now + 84_000,
 };
@@ -126,7 +131,7 @@ const active: Extract<NonNullable<Mine["open"]>, { state: "ACTIVE" }> = {
   encounterId: id("e2"),
   state: "ACTIVE",
   role: "challenger",
-  other: { playerId: id("k-Thomas"), name: "Thomas", familyName: "Die Rentiere", colorKey: "pink", photoUrl: null },
+  other: { playerId: id("k-Thomas"), name: "Thomas", familyName: "Die Rentiere", colorKey: "pink", photoUrl: null, ageGroup: "50plus" },
   paeckli: {
     color: "green",
     topic: "Debatte",

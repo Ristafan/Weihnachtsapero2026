@@ -33,7 +33,7 @@ export const state = query({
       name: f.name,
       colorKey: f.colorKey,
       // For the small member avatars on the TV (no points).
-      members: active.filter((p) => p.familyId === f._id).map((p) => ({ playerId: p._id, photoUrl: photo.get(p._id) ?? null })),
+      members: active.filter((p) => p.familyId === f._id).map((p) => ({ playerId: p._id, photoUrl: photo.get(p._id) ?? null, ageGroup: p.ageGroup })),
       ...(showPoints ? { points: f.points } : {}),
     }));
     const ranked = rank(active);
@@ -44,6 +44,7 @@ export const state = query({
       colorKey: colorOf.get(p.familyId) ?? "blau",
       hasHat: p._id === game?.hatHolderId,
       photoUrl: photo.get(p._id) ?? null,
+      ageGroup: p.ageGroup,
       ...(showPoints ? { points: p.points } : {}),
     }));
 
@@ -74,6 +75,7 @@ export const state = query({
           points: p.points,
           colorKey: colorOf.get(p.familyId) ?? "blau",
           photoUrl: photo.get(p._id) ?? null,
+          ageGroup: p.ageGroup,
         })),
       };
     }
@@ -88,7 +90,7 @@ export const state = query({
             members: active
               .filter((p) => p.familyId === f._id)
               .sort((a, b) => a._creationTime - b._creationTime)
-              .map((p) => ({ playerId: p._id, name: p.name, photoUrl: photo.get(p._id) ?? null })),
+              .map((p) => ({ playerId: p._id, name: p.name, photoUrl: photo.get(p._id) ?? null, ageGroup: p.ageGroup })),
           }))
         : null;
 
@@ -116,6 +118,7 @@ export const state = query({
             name: holder.name,
             colorKey: colorOf.get(holder.familyId) ?? "blau",
             photoUrl: photo.get(holder._id) ?? null,
+            ageGroup: holder.ageGroup,
             changedAt: game?.hatChangedAt ?? null,
           }
         : null,

@@ -10,22 +10,24 @@ import { sampleAnalytics } from "./Preview";
 import { SAMPLE_PHOTO } from "./samplePhoto";
 
 const id = (s: string) => s as never;
+const AGES = ["u30", "30-49", "50plus"] as const;
+const ageOf = (i: number) => AGES[i % AGES.length];
 const now = Date.now();
 const min = 60_000;
 
 const families = [
-  { familyId: id("f-blau"), name: "Die Elche", colorKey: "blau", members: ["a", "b", "c", "d", "e", "f"].map((x, i) => ({ playerId: id(`blau-${x}`), photoUrl: i === 1 ? SAMPLE_PHOTO : null })) },
-  { familyId: id("f-gelb"), name: "Familie Gelb", colorKey: "gelb", members: ["a", "b", "c", "d", "e"].map((x) => ({ playerId: id(`gelb-${x}`), photoUrl: null })) },
-  { familyId: id("f-pink"), name: "Die Rentiere", colorKey: "pink", members: ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((x, i) => ({ playerId: id(`pink-${x}`), photoUrl: i === 0 ? SAMPLE_PHOTO : null })) },
-  { familyId: id("f-orange"), name: "Familie Orange", colorKey: "orange", members: ["a", "b", "c", "d"].map((x) => ({ playerId: id(`orange-${x}`), photoUrl: null })) },
+  { familyId: id("f-blau"), name: "Die Elche", colorKey: "blau", members: ["a", "b", "c", "d", "e", "f"].map((x, i) => ({ playerId: id(`blau-${x}`), photoUrl: i === 1 ? SAMPLE_PHOTO : null, ageGroup: ageOf(i) })) },
+  { familyId: id("f-gelb"), name: "Familie Gelb", colorKey: "gelb", members: ["a", "b", "c", "d", "e"].map((x, i) => ({ playerId: id(`gelb-${x}`), photoUrl: null, ageGroup: ageOf(i) })) },
+  { familyId: id("f-pink"), name: "Die Rentiere", colorKey: "pink", members: ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((x, i) => ({ playerId: id(`pink-${x}`), photoUrl: i === 0 ? SAMPLE_PHOTO : null, ageGroup: ageOf(i) })) },
+  { familyId: id("f-orange"), name: "Familie Orange", colorKey: "orange", members: ["a", "b", "c", "d"].map((x, i) => ({ playerId: id(`orange-${x}`), photoUrl: null, ageGroup: ageOf(i) })) },
 ];
 
 const players = [
-  { playerId: id("pink-a"), name: "Corinne", colorKey: "pink", photoUrl: SAMPLE_PHOTO },
-  { playerId: id("blau-b"), name: "Hansruedi", colorKey: "blau", photoUrl: SAMPLE_PHOTO },
-  { playerId: id("gelb-c"), name: "Mirjam", colorKey: "gelb", photoUrl: null },
-  { playerId: id("orange-a"), name: "Sämi", colorKey: "orange", photoUrl: null },
-  { playerId: id("blau-d"), name: "Elsbeth", colorKey: "blau", photoUrl: null },
+  { playerId: id("pink-a"), name: "Corinne", colorKey: "pink", photoUrl: SAMPLE_PHOTO, ageGroup: ageOf(0) },
+  { playerId: id("blau-b"), name: "Hansruedi", colorKey: "blau", photoUrl: SAMPLE_PHOTO, ageGroup: ageOf(1) },
+  { playerId: id("gelb-c"), name: "Mirjam", colorKey: "gelb", photoUrl: null, ageGroup: ageOf(2) },
+  { playerId: id("orange-a"), name: "Sämi", colorKey: "orange", photoUrl: null, ageGroup: ageOf(3) },
+  { playerId: id("blau-d"), name: "Elsbeth", colorKey: "blau", photoUrl: null, ageGroup: ageOf(4) },
 ];
 
 const feed = [
@@ -43,7 +45,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
   const top = rotate(players, shift);
   const base = {
     countdownEndsAt: screen === "countdown" ? now + 7 * min + 12_000 : null,
-    hat: { playerId: top[0].playerId, name: top[0].name, colorKey: top[0].colorKey, photoUrl: top[0].photoUrl, changedAt: null },
+    hat: { playerId: top[0].playerId, name: top[0].name, colorKey: top[0].colorKey, photoUrl: top[0].photoUrl, ageGroup: top[0].ageGroup, changedAt: null },
     familyRanking: fam.map((f, i) => ({ ...f, place: i === 2 ? 2 : i + 1 })),
     topPlayers: top.map((p, i) => ({ ...p, place: i + 1, hasHat: i === 0 })),
     feed,

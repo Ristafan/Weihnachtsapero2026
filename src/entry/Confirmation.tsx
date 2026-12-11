@@ -31,7 +31,7 @@ export function Confirmation({ registered }: { registered: Registered }) {
         <p className="text-sm font-bold uppercase tracking-[0.16em] opacity-80">Hallo {registered.playerName}!</p>
         <p className="font-display mt-2 text-[2.4rem] font-extrabold leading-[1.02] tracking-tight">Du bist in {familyPhrase(registered.family.name)}</p>
         <div className="my-5" style={{ animation: "pop 0.6s ease-out both, bob 3s ease-in-out 0.6s infinite" }}>
-          <Animal seed={registered.playerId} sweater={color.hex} size={124} title="Das bist du" photoUrl={photoUrl} />
+          <Animal seed={registered.playerId} sweater={color.hex} size={124} title="Das bist du" photoUrl={photoUrl} age={me?.ageGroup} />
         </div>
         <p className="text-sm font-semibold opacity-80">Das bist du in der Familie.</p>
         {sessionToken && (
@@ -53,6 +53,7 @@ export function Confirmation({ registered }: { registered: Registered }) {
           sessionToken={sessionToken}
           playerId={registered.playerId}
           photoUrl={photoUrl}
+          age={me?.ageGroup}
           sweater={color.hex}
           onClose={() => setPhotoOpen(false)}
         />
