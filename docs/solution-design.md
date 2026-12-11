@@ -6,6 +6,41 @@ Version 1.0 · 28 Nov 2026 · implements `claude/app-requirements.md` v1.0
 
 ---
 
+## Status (11 Dec 2026)
+
+**Live:** everything below is merged into `main` and deployed to www.wfamilien.ch (Vercel + Convex prod). The record of what is live is the merge history: `git log --oneline --merges main`. The requirements for each feature are in `docs/app-requirements.md`; this design document still describes the MVP as of 28 Nov (sections 1–16) and has not been updated for the later features.
+
+| Area | State | Requirements |
+|---|---|---|
+| MVP (build plan days 1–7): cards + print page, registration and family assignment, challenges, encounters, results, points, hat, feed, TV, phases, admin board, export, seed, load test | done | spec §1–§10 |
+| UI overhaul: animal family photo, chat feed, leaderboard TV, analytics | done | |
+| Profile photos with head cutout, leader on the family tab, scrollable family chat, generation rule | done | FR-57, FR-57a, FR-36a, FR-20, FR-58 |
+| Finale: 2nd and 1st family together, player podium, analytics last | done | FR-45 |
+| Familienrunde in three games, quiz about the game on TV and phones | done | FR-44, FR-44a |
+| Päckli photos (admin upload, shown only during the active encounter) and fields `goal`, `material`, `solution`, `pinned`, `oncePerPlayer`, `exclusive`; answers for red Päckli | done | spec §6 |
+| Avatar clothes by age group | done | FR-57b |
+| Personal review ("Rückblick") with share image; photos of the evening sign-up, admin tab "Fotos" | done | FR-59, FR-60 |
+| Anonymous feedback page `/feedback`, admin tab "Feedback" | done | FR-61 |
+| Number of families changeable in the lobby with registered players; family colors from a palette or as custom hex | done | FR-11, FR-12 |
+
+**Checks:** 115 rule tests pass (`npm test`); `npm run build` passes (only the known chunk-size warning).
+
+**Before the party (in the admin board on production; the code can't confirm these):**
+- Number of families and their colors set (tab "Übersicht"), matching the glow bracelets.
+- Päckli pool imported, and photos uploaded for the photo Päckli.
+- Upload link for the photos of the evening set in the tab "Fotos".
+- Cards printed and one test card scanned; test players removed, phase is LOBBY (see §13).
+- JSON export taken after the final deploy (freeze, §11).
+
+**Decisions from §16 and the spec's open points:**
+- Domain: www.wfamilien.ch, live.
+- Hosting: Convex + Vercel.
+- Familienrunde: three games plus the quiz, built (FR-44, FR-44a).
+- Family colors: set by the admin, no code change needed (FR-12).
+- Still open: a tie for the overall win is currently shared.
+
+---
+
 ## 1. Architecture
 
 ```mermaid
