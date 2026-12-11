@@ -253,6 +253,12 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
   - The admin sets the upload link in the tab "Fotos" (e.g. a Dropbox file request, https only). Without a link only "Fotos erhalten" is offered.
   - The admin sees name, family, email, whether the person tapped "Fotos hochladen" (the upload itself happens at the file service) and who declined, and can copy all emails at once.
   - Emails are only visible to the admin, are part of the JSON export and are deleted with the players on reset.
+- **FR-61 Feedback page (added 11 Dec 2026).** `/feedback` is open to anyone with the link, without a card or login. It asks 10 statements on the scale "trifft zu · trifft eher zu · teils-teils · trifft eher nicht zu · trifft nicht zu" and 5 open questions (texts in `convex/lib/feedbackQuestions.ts`). Every question is optional; at least one must be answered to send.
+  - Anonymous: an entry is never linked to a player. A name field is optional free text.
+  - A double tap or a retry saves the entry once. Limits: name 60, answer 2000 characters, 500 entries in total.
+  - The personal review (FR-59) links to the page.
+  - Admin tab "Feedback": summary bar per statement, every entry with time and name (or "Anonym"), delete per entry (confirmation), CSV download.
+  - Feedback is kept on game reset and is part of the JSON export.
 ## 6. Päckli pool (data format)
  
 The content is written in a separate step. The app must work with ~40–80 Päckli.

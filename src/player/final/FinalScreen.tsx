@@ -302,6 +302,12 @@ function Review(props: {
         </div>
       </Section>
 
+      <a
+        href="/feedback"
+        className="font-display flex min-h-14 w-full items-center justify-center rounded-xl bg-cream px-5 py-3 text-xl font-bold tracking-tight text-pine-deep"
+      >
+        Feedback zum Abend geben
+      </a>
       <Button variant="ghost" onClick={props.onBack}>
         Zum Familien-Chat
       </Button>
