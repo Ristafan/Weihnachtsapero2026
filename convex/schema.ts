@@ -61,6 +61,14 @@ export default defineSchema({
     declined: v.boolean(), // "Nein, danke" without an email
   }).index("by_player", ["playerId"]),
 
+  // FR-61 anonymous feedback on the evening; kept on game reset.
+  feedback: defineTable({
+    clientId: v.string(), // random per form, makes submit idempotent
+    name: v.optional(v.string()), // optional, free text
+    ratings: v.record(v.string(), v.number()), // question key -> 1..5 (5 = trifft zu)
+    answers: v.record(v.string(), v.string()), // question key -> text
+  }).index("by_client", ["clientId"]),
+
   families: defineTable({
     slot: v.number(), // 0..5, display order
     colorKey: v.string(), // "blau", "gelb", …
