@@ -56,6 +56,7 @@ LOBBY → RUNNING → COUNTDOWN → FAMILIENRUNDE → FINISHED
 - **FR-1 Card generation.** The admin generates N cards (default 35). Each card gets a random URL-safe token (≥ 10 characters). Its QR code points to `https://<host>/k/<token>`.
 - **FR-2 Printable cards.** A print page (HTML, printed to PDF from the browser) lays out cards with: the QR code, the title "Die Weihnachtsfamilien", and one line "Scannen und mitspielen". Small format (e.g. 8 per A4), simple and Christmassy. No names.
 - **FR-3 Unclaimed card scanned** → registration screen (5.2).
+- **FR-3a Privacy notice (added 11 Dec 2026).** The registration has a required checkbox "Ich bin einverstanden, dass mein Vorname, meine Altersgruppe und meine Spieldaten für das Spiel gespeichert werden." The full notice opens inline ("Datenschutzhinweis lesen"); reading it is optional, accepting is required. The server refuses `register` without `privacyAccepted: true` and stores `privacyAcceptedAt`. The notice is also at `/datenschutz`, linked from the profile photo sheet and the photos question (text in `src/privacy/PrivacyNotice.tsx`). Admin-added players (FR-6) are registered in person, without the checkbox.
 - **FR-4 Claimed card scanned:**
   - no session on this device, or a session of the same player → "Bist du {Name}?" → Ja → logged in as that player (session restore).
   - session of a different player → "Diese Karte gehört {Name}." No account switch. (Scanning other people's cards has no game function.)
@@ -321,7 +322,7 @@ Totals (personal and family points) are derived from the ledger or cached and up
   - short German texts, no icon-only buttons.
 - **Language:** all UI in German, Swiss spelling ("ss", never "ß"). Code, comments and commits in English.
 - **Look:** Christmassy but calm (dark green/cream/gold or similar), Päckli drawn as red and green gift boxes, family colors from FR-12.
-- **Privacy:** first names and an age group only, plus an optional profile photo (FR-57); no emails, no accounts. Delete or anonymize the data after the event (the reset also deletes all photos).
+- **Privacy (updated 11 Dec 2026):** first names and an age group, an optional profile photo (FR-57) and an optional email (FR-60); no accounts. What is stored, who sees it and how long it is kept is in the privacy notice (FR-3a): all data at Vercel and Convex is deleted by 31 Dec 2026 at the latest (the reset also deletes all photos).
 - **Robustness:** JSON export (FR-55) as backup. If the app fails, the game master can continue on paper from the last export.
 ## 9. Tech suggestion (non-binding, decide in the coding chat)
  

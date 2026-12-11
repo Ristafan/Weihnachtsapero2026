@@ -111,7 +111,7 @@ await Promise.all(
   cardTokens.map(async (cardToken, i) => {
     const client = new ConvexClient(url);
     const name = `Last${runId}-${i + 1}`;
-    const result = await timed(() => client.mutation(api.players.register, { cardToken, name, ageGroup: pick([...ageGroups]) }));
+    const result = await timed(() => client.mutation(api.players.register, { cardToken, name, ageGroup: pick([...ageGroups]), privacyAccepted: true }));
     if (result?.ok) bots.push({ name, client, token: result.sessionToken });
     else console.warn(`register ${name} failed`, result);
   }),

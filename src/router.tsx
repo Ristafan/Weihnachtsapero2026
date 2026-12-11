@@ -4,6 +4,7 @@ import { AdminApp } from "./admin/AdminApp";
 import { PrintCards } from "./admin/PrintCards";
 import { CardEntry } from "./entry/CardEntry";
 import { FeedbackPage } from "./feedback/FeedbackPage";
+import { PrivacyPage } from "./privacy/PrivacyPage";
 import { PlayerApp } from "./player/PlayerApp";
 import { TvScreen } from "./tv/TvScreen";
 
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
   { path: "/k/:token", element: <CardEntry /> },
   { path: "/tv", element: <TvScreen /> },
   { path: "/feedback", element: <FeedbackPage /> },
+  { path: "/datenschutz", element: <PrivacyPage /> },
   { path: "/admin", element: <AdminApp /> },
   { path: "/admin/print", element: <PrintCards /> },
   ...devRoutes,
