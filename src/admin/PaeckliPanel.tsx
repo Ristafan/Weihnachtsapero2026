@@ -4,8 +4,10 @@ import { useState, type ChangeEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import sample from "../../scripts/paeckli.sample.json";
-import { valueText } from "../lib/format";
+import { reasonText, valueText } from "../lib/format";
 import { prepareLargePhoto } from "../lib/photo";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { PaeckliEditForm } from "./PaeckliEditForm";
 
 type Input = FunctionArgs<typeof api.paeckli.importJson>["paeckli"][number];
 
@@ -26,7 +28,7 @@ function toInput(raw: unknown): Input[] {
   });
 }
 
-/** FR-53: import from JSON, list, enable/disable, usage counts. */
+/** FR-53: import from JSON, list, edit, delete, enable/disable, usage counts. */
 export function PaeckliPanel({ adminToken }: { adminToken: string }) {
   const list = useQuery(api.paeckli.list, { adminToken });
   const importJson = useMutation(api.paeckli.importJson);
@@ -38,6 +40,26 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
   const [message, setMessage] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const [showList, setShowList] = useState(false);
+  const removePaeckli = useMutation(api.paeckli.remove);
+  const [editing, setEditing] = useState<Id<"paeckli"> | null>(null);
+  const [toDelete, setToDelete] = useState<Id<"paeckli"> | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [rowMessage, setRowMessage] = useState<{ id: Id<"paeckli">; text: string } | null>(null);
+  const deleteTarget = list?.find((p) => p.paeckliId === toDelete);
+
+  async function confirmDelete(paeckliId: Id<"paeckli">) {
+    setDeleting(true);
+    setRowMessage(null);
+    try {
+      const result = await removePaeckli({ adminToken, paeckliId });
+      if (!result.ok) setRowMessage({ id: paeckliId, text: reasonText(result.reason) });
+    } catch {
+      setRowMessage({ id: paeckliId, text: reasonText("unknown") });
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
+    }
+  }
 
   async function upload(raw: unknown) {
     setPending(true);
@@ -129,13 +151,14 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
       {showList && list && (
         <ul className="flex flex-col gap-2">
           {list.map((p) => (
-            <li key={p.paeckliId} className={`flex items-center gap-3 rounded-xl bg-pine p-3 ${p.enabled ? "" : "opacity-50"}`}>
+            <li key={p.paeckliId} className="flex flex-col gap-3 rounded-xl bg-pine p-3">
+              <div className={`flex flex-wrap items-center gap-3 ${p.enabled ? "" : "opacity-50"}`}>
               <span
                 className="h-5 w-5 shrink-0 rounded"
                 style={{ backgroundColor: p.color === "red" ? "var(--color-paeckli-red)" : "var(--color-paeckli-green)" }}
                 aria-label={p.color === "red" ? "rot" : "grün"}
               />
-              <span className="flex-1 text-base">
+              <span className="min-w-60 flex-1 text-base">
                 <strong>{p.title}</strong> · {p.topic} · {valueText(p.color, p.value)}
                 {p.location && ` · ${p.location}`}
                 <br />
@@ -171,9 +194,62 @@ export function PaeckliPanel({ adminToken }: { adminToken: string }) {
               >
                 {p.enabled ? "Deaktivieren" : "Aktivieren"}
               </button>
+              </div>
+              {rowMessage?.id === p.paeckliId && (
+                <p role="status" className="rounded-xl bg-cream px-4 py-2 text-base text-pine">
+                  {rowMessage.text}
+                </p>
+              )}
+              {editing === p.paeckliId ? (
+                <PaeckliEditForm
+                  adminToken={adminToken}
+                  paeckli={p}
+                  onClose={(saved) => {
+                    setEditing(null);
+                    setRowMessage(saved ? { id: p.paeckliId, text: "Gespeichert." } : null);
+                  }}
+                />
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    // One form at a time, so unsaved changes don't vanish by opening another.
+                    disabled={editing !== null}
+                    onClick={() => {
+                      setRowMessage(null);
+                      setEditing(p.paeckliId);
+                    }}
+                    className="min-h-12 rounded-xl border-2 border-cream/40 px-3 text-base font-bold disabled:opacity-40"
+                  >
+                    Bearbeiten
+                  </button>
+                  <button
+                    onClick={() => setToDelete(p.paeckliId)}
+                    className="min-h-12 rounded-xl border-2 border-cream/40 px-3 text-base font-bold"
+                  >
+                    Löschen
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {deleteTarget && (
+        <ConfirmDialog
+          title={`«${deleteTarget.title}» löschen?`}
+          confirmLabel="Ja, löschen"
+          pending={deleting}
+          onConfirm={() => confirmDelete(deleteTarget.paeckliId)}
+          onCancel={() => setToDelete(null)}
+        >
+          <p>Das Päckli und sein Foto sind danach weg. Das geht nicht rückgängig.</p>
+          {deleteTarget.useCount > 0 && (
+            <p>
+              Es wurde schon {deleteTarget.useCount}× gespielt. Die Punkte bleiben, aber in den Begegnungen steht dann «?» statt des
+              Titels, und in der Analytik fehlt es. Willst du es nur nicht mehr anbieten, tippe besser auf «Deaktivieren».
+            </p>
+          )}
+        </ConfirmDialog>
       )}
     </section>
   );

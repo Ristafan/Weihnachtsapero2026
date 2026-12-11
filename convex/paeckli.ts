@@ -11,8 +11,7 @@ const MAX_POOL = 1000;
 const optionalText = v.optional(v.union(v.string(), v.null()));
 
 /** One Päckli in the JSON format of spec §6 (`null` allowed for optional fields). */
-const paeckliInput = v.object({
-  id: v.string(),
+const editableFields = {
   color: paeckliColorValidator,
   topic: v.string(),
   value: v.number(),
@@ -25,14 +24,14 @@ const paeckliInput = v.object({
   feedFail: optionalText,
   feedWin: optionalText,
   maxUses: v.optional(v.union(v.number(), v.null())),
-  enabled: v.optional(v.boolean()),
   goal: optionalText,
   material: optionalText,
   solution: optionalText,
   pinned: v.optional(v.union(v.boolean(), v.null())),
   oncePerPlayer: v.optional(v.union(v.boolean(), v.null())),
   exclusive: v.optional(v.union(v.boolean(), v.null())),
-});
+};
+const paeckliInput = v.object({ id: v.string(), enabled: v.optional(v.boolean()), ...editableFields });
 
 type PaeckliInput = Infer<typeof paeckliInput>;
 
@@ -48,6 +47,32 @@ function problemWith(p: PaeckliInput): string | null {
 }
 
 const orUndefined = (s: string | null | undefined) => (s?.trim() ? s.trim() : undefined);
+
+/** Trimmed database fields of one Päckli; empty optional fields are dropped. */
+function toFields(p: PaeckliInput) {
+  return {
+    key: p.id,
+    color: p.color,
+    topic: p.topic.trim(),
+    value: p.value,
+    title: p.title.trim(),
+    instructions: p.instructions.trim(),
+    location: orUndefined(p.location),
+    requiresAnswer: p.requiresAnswer ?? false,
+    answerPrompt: orUndefined(p.answerPrompt),
+    feedSuccess: orUndefined(p.feedSuccess),
+    feedFail: orUndefined(p.feedFail),
+    feedWin: orUndefined(p.feedWin),
+    maxUses: p.maxUses ?? undefined,
+    goal: orUndefined(p.goal),
+    material: orUndefined(p.material),
+    solution: orUndefined(p.solution),
+    pinned: p.pinned || undefined,
+    oncePerPlayer: p.oncePerPlayer || undefined,
+    exclusive: p.exclusive || undefined,
+    enabled: p.enabled ?? true,
+  };
+}
 
 /** FR-53: import / upsert by `id` (= key). All or nothing; usage counts and photos are kept. */
 export const importJson = mutation({
@@ -70,28 +95,7 @@ export const importJson = mutation({
     let inserted = 0;
     let updated = 0;
     for (const p of args.paeckli) {
-      const fields = {
-        key: p.id,
-        color: p.color,
-        topic: p.topic.trim(),
-        value: p.value,
-        title: p.title.trim(),
-        instructions: p.instructions.trim(),
-        location: orUndefined(p.location),
-        requiresAnswer: p.requiresAnswer ?? false,
-        answerPrompt: orUndefined(p.answerPrompt),
-        feedSuccess: orUndefined(p.feedSuccess),
-        feedFail: orUndefined(p.feedFail),
-        feedWin: orUndefined(p.feedWin),
-        maxUses: p.maxUses ?? undefined,
-        goal: orUndefined(p.goal),
-        material: orUndefined(p.material),
-        solution: orUndefined(p.solution),
-        pinned: p.pinned || undefined,
-        oncePerPlayer: p.oncePerPlayer || undefined,
-        exclusive: p.exclusive || undefined,
-        enabled: p.enabled ?? true,
-      };
+      const fields = toFields(p);
       const existing = await ctx.db
         .query("paeckli")
         .withIndex("by_key", (q) => q.eq("key", p.id))
@@ -136,6 +140,27 @@ export const list = query({
         useCount: p.useCount,
         maxUses: p.maxUses ?? null,
         photoUrl: p.photoUrl,
+        // Everything the edit form changes.
+        fields: {
+          color: p.color,
+          topic: p.topic,
+          value: p.value,
+          title: p.title,
+          instructions: p.instructions,
+          location: p.location ?? null,
+          requiresAnswer: p.requiresAnswer,
+          answerPrompt: p.answerPrompt ?? null,
+          feedSuccess: p.feedSuccess ?? null,
+          feedFail: p.feedFail ?? null,
+          feedWin: p.feedWin ?? null,
+          maxUses: p.maxUses ?? null,
+          goal: p.goal ?? null,
+          material: p.material ?? null,
+          solution: p.solution ?? null,
+          pinned: p.pinned ?? false,
+          oncePerPlayer: p.oncePerPlayer ?? false,
+          exclusive: p.exclusive ?? false,
+        },
       }));
   },
 });
@@ -148,6 +173,56 @@ export const setEnabled = mutation({
     const p = await ctx.db.get("paeckli", args.paeckliId);
     if (!p) return { ok: false as const, reason: "not_found" as const };
     await ctx.db.patch("paeckli", p._id, { enabled: args.enabled });
+    return { ok: true as const };
+  },
+});
+
+/** True while a PENDING or ACTIVE encounter uses the Päckli. */
+async function isInPlay(ctx: MutationCtx, paeckliId: Id<"paeckli">): Promise<boolean> {
+  for (const state of ["PENDING", "ACTIVE"] as const) {
+    const open = await ctx.db
+      .query("encounters")
+      .withIndex("by_state", (q) => q.eq("state", state))
+      .take(1000);
+    if (open.some((e) => e.paeckliId === paeckliId)) return true;
+  }
+  return false;
+}
+
+/**
+ * FR-53: edit one Päckli, same checks as the import. Key, usage count, photo
+ * and enabled stay. An open encounter keeps its value; its color can't change.
+ */
+export const update = mutation({
+  args: { adminToken: v.string(), paeckliId: v.id("paeckli"), fields: v.object(editableFields) },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const p = await ctx.db.get("paeckli", args.paeckliId);
+    if (!p) return { ok: false as const, reason: "paeckli_gone" as const };
+    const input = { ...args.fields, id: p.key, enabled: p.enabled };
+    const problem = problemWith(input);
+    if (problem) return { ok: false as const, reason: "invalid_paeckli" as const, problems: [problem] };
+    if (input.color !== p.color && (await isInPlay(ctx, p._id))) {
+      return { ok: false as const, reason: "paeckli_in_play" as const };
+    }
+    await ctx.db.replace("paeckli", p._id, { ...toFields(input), useCount: p.useCount, photoId: p.photoId });
+    return { ok: true as const };
+  },
+});
+
+/**
+ * FR-53: delete one Päckli and its photo. Refused while it is being played,
+ * otherwise both players would be stuck. Idempotent.
+ */
+export const remove = mutation({
+  args: { adminToken: v.string(), paeckliId: v.id("paeckli") },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx, args.adminToken);
+    const p = await ctx.db.get("paeckli", args.paeckliId);
+    if (!p) return { ok: false as const, reason: "already_done" as const };
+    if (await isInPlay(ctx, p._id)) return { ok: false as const, reason: "paeckli_in_play" as const };
+    await deletePhotoFile(ctx, p.photoId, undefined);
+    await ctx.db.delete("paeckli", p._id);
     return { ok: true as const };
   },
 });
