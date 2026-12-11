@@ -34,6 +34,7 @@ export function cardUrl(baseUrl: string | null | undefined, token: string): stri
 
 const REASONS: Record<string, string> = {
   name_taken: "Den Namen gibt es schon. Nimm einen Spitznamen.",
+  privacy_required: "Bitte bestätige zuerst den Datenschutzhinweis.",
   invalid_name: "Bitte gib einen Vornamen mit 1 bis 20 Zeichen ein.",
   card_claimed: "Diese Karte ist schon vergeben.",
   card_unknown: "Diese Karte kennen wir nicht.",

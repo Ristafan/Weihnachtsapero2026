@@ -70,7 +70,10 @@ export function PhotoSheet(props: {
         </div>
       </div>
       <p className="text-base leading-snug">
-        Alle Mitspielenden und der Fernseher sehen das Foto. Nach dem Fest wird es gelöscht.
+        Dein Profilfoto erscheint in der App, auf dem TV und in deinem Rückblick. Du kannst es auch überspringen.{" "}
+        <a href="/datenschutz" target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+          Datenschutzhinweis
+        </a>
       </p>
       {busy === "upload" && (
         <p role="status" className="text-base font-semibold">

@@ -88,6 +88,7 @@ export default defineSchema({
     openEncounterId: v.optional(v.id("encounters")), // busy flag (FR-30)
     photoId: v.optional(v.id("_storage")), // optional profile photo (FR-57), replaces the animal's head
     photoCutout: v.optional(v.boolean()), // FR-57a: the photo is a transparent head cutout, not a square
+    privacyAcceptedAt: v.optional(v.number()), // FR-3a: accepted the privacy notice when registering (admin-added players: unset)
   })
     .index("by_nameLower", ["nameLower"])
     .index("by_cardToken", ["cardToken"])

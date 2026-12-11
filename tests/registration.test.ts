@@ -55,7 +55,7 @@ describe("registration (FR-7, FR-10)", () => {
     const { t, cardTokens, register, players } = await setup(3);
     await register("Anna", "u30");
     expect(
-      await t.mutation(api.players.register, { cardToken: cardTokens[1], name: "aNNA", ageGroup: "u30" }),
+      await t.mutation(api.players.register, { cardToken: cardTokens[1], name: "aNNA", ageGroup: "u30", privacyAccepted: true }),
     ).toEqual({ ok: false, reason: "name_taken" });
 
     const anna = (await players())[0];
@@ -64,20 +64,32 @@ describe("registration (FR-7, FR-10)", () => {
       cardToken: cardTokens[1],
       name: "anna",
       ageGroup: "u30",
+      privacyAccepted: true,
     });
     expect(again.ok).toBe(true);
+  });
+
+  test("FR-3a: registering needs the accepted privacy notice, which is recorded", async () => {
+    const { t, cardTokens } = await setup(2);
+    expect(
+      await t.mutation(api.players.register, { cardToken: cardTokens[0], name: "Ben", ageGroup: "u30", privacyAccepted: false }),
+    ).toEqual({ ok: false, reason: "privacy_required" });
+    expect(await t.run((ctx) => ctx.db.query("players").collect())).toHaveLength(0);
+    const ok = await t.mutation(api.players.register, { cardToken: cardTokens[0], name: "Ben", ageGroup: "u30", privacyAccepted: true });
+    expect(ok.ok).toBe(true);
+    expect((await t.run((ctx) => ctx.db.query("players").first()))!.privacyAcceptedAt).toBeTypeOf("number");
   });
 
   test("rejects empty and too long names", async () => {
     const { t, cardTokens } = await setup(1);
     const cardToken = cardTokens[0];
     for (const name of ["", "   ", "x".repeat(21)]) {
-      expect(await t.mutation(api.players.register, { cardToken, name, ageGroup: "u30" })).toEqual({
+      expect(await t.mutation(api.players.register, { cardToken, name, ageGroup: "u30", privacyAccepted: true })).toEqual({
         ok: false,
         reason: "invalid_name",
       });
     }
-    const ok = await t.mutation(api.players.register, { cardToken, name: "x".repeat(20), ageGroup: "u30" });
+    const ok = await t.mutation(api.players.register, { cardToken, name: "x".repeat(20), ageGroup: "u30", privacyAccepted: true });
     expect(ok.ok).toBe(true);
   });
 
@@ -85,10 +97,10 @@ describe("registration (FR-7, FR-10)", () => {
     const { t, cardTokens, register } = await setup(1);
     await register("Anna", "u30");
     expect(
-      await t.mutation(api.players.register, { cardToken: cardTokens[0], name: "Ben", ageGroup: "u30" }),
+      await t.mutation(api.players.register, { cardToken: cardTokens[0], name: "Ben", ageGroup: "u30", privacyAccepted: true }),
     ).toEqual({ ok: false, reason: "card_claimed" });
     expect(
-      await t.mutation(api.players.register, { cardToken: "doesNotExist", name: "Ben", ageGroup: "u30" }),
+      await t.mutation(api.players.register, { cardToken: "doesNotExist", name: "Ben", ageGroup: "u30", privacyAccepted: true }),
     ).toEqual({ ok: false, reason: "card_unknown" });
   });
 
@@ -100,7 +112,7 @@ describe("registration (FR-7, FR-10)", () => {
         const game = (await ctx.db.query("game").first())!;
         await ctx.db.patch("game", game._id, { phase });
       });
-      const r = await t.mutation(api.players.register, { cardToken: cardTokens[i], name: `P${i}`, ageGroup: "u30" });
+      const r = await t.mutation(api.players.register, { cardToken: cardTokens[i], name: `P${i}`, ageGroup: "u30", privacyAccepted: true });
       expect(r.ok).toBe(true);
     }
     await t.run(async (ctx) => {
@@ -108,7 +120,7 @@ describe("registration (FR-7, FR-10)", () => {
       await ctx.db.patch("game", game._id, { phase: "FINISHED" });
     });
     expect(
-      await t.mutation(api.players.register, { cardToken: cardTokens[4], name: "Late", ageGroup: "u30" }),
+      await t.mutation(api.players.register, { cardToken: cardTokens[4], name: "Late", ageGroup: "u30", privacyAccepted: true }),
     ).toEqual({ ok: false, reason: "registration_closed" });
     expect(await t.query(api.cards.status, { cardToken: cardTokens[4] })).toEqual({ kind: "closed" });
   });

@@ -107,6 +107,7 @@ describe("registration assignment (FR-8, convex-test)", () => {
           cardToken,
           name: `Parallel${i}`,
           ageGroup: i % 2 ? "u30" : "50plus",
+          privacyAccepted: true,
         }),
       ),
     );

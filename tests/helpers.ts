@@ -28,6 +28,7 @@ export async function setup(cardCount = 35) {
       cardToken: cardTokens[next++],
       name,
       ageGroup,
+      privacyAccepted: true,
     });
     if (!result.ok) throw new Error(`register ${name} failed: ${result.reason}`);
     return result;

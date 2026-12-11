@@ -86,8 +86,8 @@ function PhotoQuestion({ sessionToken, wrapped, onDone }: { sessionToken: string
       <Title>Fotos vom Abend</Title>
       <p className="text-xl leading-snug">
         {shareUrl
-          ? "Hast du heute Fotos gemacht? Lade sie hoch. Morgen bekommst du alle Fotos vom Abend per E-Mail."
-          : "Morgen bekommst du alle Fotos vom Abend per E-Mail, wenn du möchtest."}
+          ? "Möchtest du die Fotos des Abends? Mit «Fotos hochladen» bekommst du einen Link zum Hochladen deiner eigenen Fotos und morgen alle Fotos per E-Mail. Mit «Nur Fotos erhalten» bekommst du nur die Fotos."
+          : "Möchtest du die Fotos des Abends? Mit «Fotos erhalten» bekommst du sie morgen per E-Mail."}
       </p>
       <label className="flex flex-col gap-2">
         <span className="eyebrow">Deine E-Mail-Adresse</span>
@@ -101,9 +101,20 @@ function PhotoQuestion({ sessionToken, wrapped, onDone }: { sessionToken: string
           className="min-h-14 rounded-xl border-2 border-cream/25 bg-pine-light px-4 text-xl text-cream outline-none focus:border-gold"
         />
       </label>
-      <p className="text-base opacity-75">Nur die Gastgeber sehen deine Adresse. Sie wird nur für die Fotos verwendet.</p>
+      <p className="text-base opacity-75">
+        Deine E-Mail-Adresse sehe nur ich.{" "}
+        <a href="/datenschutz" target="_blank" rel="noopener noreferrer" className="underline">
+          Datenschutzhinweis
+        </a>
+      </p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="mt-auto flex flex-col gap-3">
+        {shareUrl && (
+          <p className="text-base leading-snug opacity-80">
+            Bitte lade nur Fotos hoch, mit denen die abgebildeten Personen einverstanden sind. Alle, die Fotos erhalten möchten,
+            sehen die hochgeladenen Fotos.
+          </p>
+        )}
         {shareUrl && (
           // A real link, so the upload page opens even where pop-ups are blocked.
           <a
@@ -286,6 +297,11 @@ function Review(props: {
         )}
         <div className="flex flex-col gap-3">
           {answer?.email && wrapped.photos.shareUrl ? (
+            <>
+            <p className="text-base leading-snug opacity-80">
+            Bitte lade nur Fotos hoch, mit denen die abgebildeten Personen einverstanden sind. Alle, die Fotos erhalten möchten,
+            sehen die hochgeladenen Fotos.
+          </p>
             <a
               href={wrapped.photos.shareUrl}
               target="_blank"
@@ -295,6 +311,7 @@ function Review(props: {
             >
               Fotos hochladen
             </a>
+            </>
           ) : null}
           <Button variant="ghost" onClick={props.onPhotos}>
             {answer?.email ? "E-Mail-Adresse ändern" : wrapped.photos.shareUrl ? "Fotos hochladen oder erhalten" : "Fotos erhalten"}

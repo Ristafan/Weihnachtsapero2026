@@ -23,8 +23,10 @@ export const register = mutation({
     cardToken: v.string(),
     name: v.string(),
     ageGroup: ageGroupValidator,
+    privacyAccepted: v.boolean(), // FR-3a: must be true
   },
   handler: async (ctx, args) => {
+    if (!args.privacyAccepted) return { ok: false as const, reason: "privacy_required" as const };
     const game = await ensureGame(ctx);
     if (game.phase === "FINISHED") return { ok: false as const, reason: "registration_closed" as const };
 
@@ -47,6 +49,7 @@ export const register = mutation({
       cardToken: card.token,
     });
     await ctx.db.patch("cards", card._id, { playerId: player._id });
+    await ctx.db.patch("players", player._id, { privacyAcceptedAt: Date.now() });
     const sessionToken = await createSession(ctx, player._id);
 
     return {
