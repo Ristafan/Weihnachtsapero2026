@@ -1,7 +1,7 @@
-import { Animal } from "./Animal";
+import { Animal, type AgeGroup } from "./Animal";
 import { hashSeed } from "./seed";
 
-export type PhotoMember = { playerId: string; name: string; gone?: boolean; isMe?: boolean; hasHat?: boolean; photoUrl?: string | null };
+export type PhotoMember = { playerId: string; name: string; gone?: boolean; isMe?: boolean; hasHat?: boolean; photoUrl?: string | null; ageGroup?: AgeGroup | null };
 
 /**
  * Members as a group photo: rows of animal characters with name tags above
@@ -84,7 +84,7 @@ export function FamilyPhoto({
                 className={m.gone ? "opacity-35 grayscale" : ""}
                 style={{ animation: m.gone ? undefined : `bob 3.2s ease-in-out ${delay}ms infinite` }}
               >
-                <Animal seed={m.playerId} sweater={color} size={size} hat={m.hasHat} photoUrl={m.photoUrl} title={m.gone ? `${m.name} (gegangen)` : m.name} />
+                <Animal seed={m.playerId} sweater={color} size={size} hat={m.hasHat} photoUrl={m.photoUrl} age={m.ageGroup} title={m.gone ? `${m.name} (gegangen)` : m.name} />
               </div>
             </div>
           );

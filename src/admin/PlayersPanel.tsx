@@ -41,7 +41,7 @@ export function PlayersPanel({ adminToken }: { adminToken: string }) {
               className="flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left"
             >
               <span className="flex h-9 w-9 shrink-0 items-end justify-center overflow-hidden rounded-full bg-pine-light">
-                <Animal seed={p.playerId} sweater={familyColor(p.colorKey).hex} photoUrl={p.photoUrl} size={32} bust />
+                <Animal seed={p.playerId} sweater={familyColor(p.colorKey).hex} photoUrl={p.photoUrl} age={p.ageGroup} size={32} bust />
               </span>
               <span className="font-bold">{p.name}</span>
               <span className="text-base opacity-80">

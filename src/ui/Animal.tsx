@@ -4,7 +4,8 @@ import { hashSeed } from "./seed";
 /**
  * Small animal characters for the family photo, chat and challenge list.
  * The animal is picked deterministically from the player id, so everyone
- * keeps "their" animal on every phone. The sweater is the family color.
+ * keeps "their" animal on every phone. The sweater is the family color;
+ * its cut shows the age group (hoodie, Christmas sweater, cardigan + shirt).
  */
 
 const INK = "#2a1d16";
@@ -215,6 +216,76 @@ function shade(hex: string, amount = 0.22): string {
   return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
 }
 
+export type AgeGroup = "u30" | "30-49" | "50plus";
+
+const BODY = "M10 78 C10 58 17 48 30 48 C43 48 50 58 50 78 Z";
+const CREAM = "#f6f1e4";
+
+/**
+ * Body in the family color, dressed by age group so players can tell the
+ * generations apart: u30 a hoodie (hood around the head), 30–49 a Christmas
+ * sweater (zigzag band), 50+ a cardigan over a shirt. Drawn before the head.
+ */
+function Torso({ sweater, age }: { sweater: string; age?: AgeGroup | null }) {
+  return (
+    <g>
+      {age === "u30" && (
+        <g>
+          <ellipse cx="30" cy="40" rx="21.5" ry="15" fill={shade(sweater, 0.1)} />
+          <ellipse cx="30" cy="40.5" rx="18" ry="12" fill={shade(sweater, 0.38)} />
+        </g>
+      )}
+      <path d={BODY} fill={sweater} />
+      {age === "50plus" ? (
+        <g>
+          {/* cardigan opening and buttons */}
+          <path d="M30 57 V78" stroke={shade(sweater, 0.35)} strokeWidth="1" />
+          {[61, 66.5, 72].map((y) => (
+            <circle key={y} cx="31.6" cy={y} r="1.15" fill={CREAM} />
+          ))}
+        </g>
+      ) : (
+        <path d="M12.5 66 H47.5 V70 H12.6 Z" fill={shade(sweater)} opacity="0.55" />
+      )}
+      {age === "u30" && <path d="M20 68 H40 L38 75 H22 Z" fill={shade(sweater, 0.18)} />}
+      {age === "30-49" && (
+        <path
+          d="M15.5 56.5 L18 54 L20.5 56.5 L23 54 L25.5 56.5 L28 54 L30.5 56.5 L33 54 L35.5 56.5 L38 54 L40.5 56.5 L43 54 L45 56"
+          stroke={CREAM}
+          strokeWidth="1.4"
+          fill="none"
+          strokeLinejoin="round"
+        />
+      )}
+    </g>
+  );
+}
+
+/** Neckline by age group, drawn over the neck (after a cutout head, which fades out there). */
+function Neckline({ sweater, age }: { sweater: string; age?: AgeGroup | null }) {
+  if (age === "50plus") {
+    return (
+      <g>
+        <path d="M22 48.4 L30 59.5 L38 48.4 Z" fill="#fbfaf6" />
+        <path d="M21.6 47.8 L30 52.6 L25.4 57.6 Z" fill="#ffffff" stroke="#bdb5a3" strokeWidth="0.6" strokeLinejoin="round" />
+        <path d="M38.4 47.8 L30 52.6 L34.6 57.6 Z" fill="#ffffff" stroke="#bdb5a3" strokeWidth="0.6" strokeLinejoin="round" />
+        <path d="M22 48.4 L30 59.5 L38 48.4" stroke={shade(sweater, 0.3)} strokeWidth="1.6" fill="none" strokeLinejoin="round" />
+      </g>
+    );
+  }
+  if (age === "u30") {
+    return (
+      <g>
+        <path d="M21.5 49.2 Q30 55.5 38.5 49.2" stroke={shade(sweater, 0.38)} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <path d="M27 52.5 V58.5 M33 52.5 V58.5" stroke={CREAM} strokeWidth="1.1" strokeLinecap="round" />
+        <circle cx="27" cy="59" r="1" fill={CREAM} />
+        <circle cx="33" cy="59" r="1" fill={CREAM} />
+      </g>
+    );
+  }
+  return <path d="M22 49.5 Q30 55 38 49.5" stroke={shade(sweater, 0.35)} strokeWidth="2.6" fill="none" strokeLinecap="round" />;
+}
+
 export function SantaHat() {
   return (
     <g>
@@ -240,8 +311,10 @@ export function Animal(props: {
   className?: string;
   title?: string;
   photoUrl?: string | null;
+  /** Clothes by age group; without one, the plain sweater. */
+  age?: AgeGroup | null;
 }) {
-  const { seed, sweater, size = 56, hat = false, bust = false, photoUrl } = props;
+  const { seed, sweater, size = 56, hat = false, bust = false, photoUrl, age } = props;
   const clipId = useId();
   const face = ANIMALS[animalFor(seed)];
   const tilt = photoUrl ? 0 : (hashSeed(seed + "t") % 11) - 5; // −5° … +5°
@@ -262,10 +335,9 @@ export function Animal(props: {
         aria-label={props.title}
         aria-hidden={props.title ? undefined : true}
       >
-        <path d="M10 78 C10 58 17 48 30 48 C43 48 50 58 50 78 Z" fill={sweater} />
-        <path d="M12.5 66 H47.5 V70 H12.6 Z" fill={shade(sweater)} opacity="0.55" />
+        <Torso sweater={sweater} age={age} />
         <image href={photoUrl} x="4" y="-3.3" width="52" height="52" />
-        <path d="M22 49.5 Q30 55 38 49.5" stroke={shade(sweater, 0.35)} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        <Neckline sweater={sweater} age={age} />
         {hat && (
           <g transform="translate(0 -5)">
             <SantaHat />
@@ -286,8 +358,7 @@ export function Animal(props: {
         aria-label={props.title}
         aria-hidden={props.title ? undefined : true}
       >
-        <path d="M10 78 C10 58 17 48 30 48 C43 48 50 58 50 78 Z" fill={sweater} />
-        <path d="M12.5 66 H47.5 V70 H12.6 Z" fill={shade(sweater)} opacity="0.55" />
+        <Torso sweater={sweater} age={age} />
         <defs>
           <clipPath id={clipId}>
             <circle cx="30" cy="30.5" r="17.5" />
@@ -295,6 +366,8 @@ export function Animal(props: {
         </defs>
         <circle cx="30" cy="30.5" r="18.6" fill="#f6f1e4" />
         <image href={photoUrl} x="12.5" y="13" width="35" height="35" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} />
+        {/* In front of the round frame, so the shirt collar (50+) stays visible. */}
+        <Neckline sweater={sweater} age={age} />
         {hat && <SantaHat />}
       </svg>
     );
@@ -310,10 +383,9 @@ export function Animal(props: {
       aria-label={props.title}
       aria-hidden={props.title ? undefined : true}
     >
-      {/* Sweater body with collar and a knit stripe */}
-      <path d="M10 78 C10 58 17 48 30 48 C43 48 50 58 50 78 Z" fill={sweater} />
-      <path d="M12.5 66 H47.5 V70 H12.6 Z" fill={shade(sweater)} opacity="0.55" />
-      <path d="M22 49.5 Q30 55 38 49.5" stroke={shade(sweater, 0.35)} strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      {/* Body in the family color, dressed by age group */}
+      <Torso sweater={sweater} age={age} />
+      <Neckline sweater={sweater} age={age} />
       <g transform={`rotate(${tilt} 30 32)`}>
         {face.back}
         <circle cx="30" cy="31" r="16" fill={face.head} />

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { uploadPhoto } from "../lib/photo";
-import { Animal } from "../ui/Animal";
+import { Animal, type AgeGroup } from "../ui/Animal";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Overlay";
 
@@ -15,6 +15,7 @@ export function PhotoSheet(props: {
   sessionToken: string;
   playerId: string;
   photoUrl: string | null;
+  age?: AgeGroup | null;
   sweater: string;
   onClose: () => void;
 }) {
@@ -61,7 +62,7 @@ export function PhotoSheet(props: {
     <Sheet label="Dein Foto">
       <div className="flex items-center gap-4">
         <div className="flex h-24 w-24 shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-pine">
-          <Animal seed={props.playerId} sweater={props.sweater} photoUrl={props.photoUrl} size={84} bust />
+          <Animal seed={props.playerId} sweater={props.sweater} photoUrl={props.photoUrl} age={props.age} size={84} bust />
         </div>
         <div>
           <h2 className="text-[1.65rem] font-extrabold leading-tight tracking-tight">Dein Foto</h2>

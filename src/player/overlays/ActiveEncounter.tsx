@@ -54,7 +54,7 @@ export function ActiveEncounter({ sessionToken, encounter }: { sessionToken: str
           </p>
         </div>
         <div className="flex h-14 w-14 shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-pine-light">
-          <Animal seed={other.playerId} sweater={familyColor(other.colorKey).hex} size={50} bust photoUrl={other.photoUrl} />
+          <Animal seed={other.playerId} sweater={familyColor(other.colorKey).hex} size={50} bust photoUrl={other.photoUrl} age={other.ageGroup} />
         </div>
       </div>
 

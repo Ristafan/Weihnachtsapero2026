@@ -45,7 +45,7 @@ export function NewLeader({ me }: { me: Me }) {
         style={{ animation: "pop 0.45s ease-out" }}
       >
         <div style={{ animation: "bob 3s ease-in-out 0.5s infinite" }}>
-          <Animal seed={me.playerId} sweater={sweater} size={110} photoUrl={me.photoUrl} hat title="Du mit der Weihnachtsmütze" />
+          <Animal seed={me.playerId} sweater={sweater} size={110} photoUrl={me.photoUrl} age={me.ageGroup} hat title="Du mit der Weihnachtsmütze" />
         </div>
         <p className="font-display text-[2rem] font-extrabold leading-tight tracking-tight">Du bist neu in Führung!</p>
         <p className="text-lg leading-snug">Niemand hat mehr Punkte als du. Die Weihnachtsmütze gehört jetzt dir.</p>

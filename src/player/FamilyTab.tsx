@@ -58,7 +58,7 @@ export function FamilyTab({ sessionToken, me, previewFeed }: { sessionToken: str
         // FR-36a: the leader sees it on their own page.
         <div className="card flex items-center gap-3 border-2 border-gold p-3" role="status">
           <div className="flex h-16 w-16 shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-gold/20">
-            <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={56} bust hat photoUrl={me.photoUrl} />
+            <Animal seed={me.playerId} sweater={color?.hex ?? "#2F6FDB"} size={56} bust hat photoUrl={me.photoUrl} age={me.ageGroup} />
           </div>
           <div className="min-w-0">
             <p className="font-display text-xl font-extrabold leading-tight text-gold">Du bist in Führung!</p>

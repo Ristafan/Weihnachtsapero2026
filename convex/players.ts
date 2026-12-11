@@ -1,6 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { ageGroupValidator } from "./schema";
 import { assignFamily } from "./lib/assign";
@@ -104,6 +104,7 @@ export const me = query({
       points: player.points,
       phase: game?.phase ?? "LOBBY",
       photoUrl: await photoUrlOf(ctx, player),
+      ageGroup: player.ageGroup,
       // FR-36a: own leader status only (the hat holder is public on the TV anyway).
       isLeader: isLeader,
       leaderSince: isLeader ? (game?.hatChangedAt ?? null) : null,
@@ -120,6 +121,7 @@ export const me = query({
               isMe: m._id === player._id,
               hasHat: m._id === game?.hatHolderId,
               photoUrl: await photoUrlOf(ctx, m),
+              ageGroup: m.ageGroup,
             })),
         )
       ).sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
@@ -144,14 +146,19 @@ export const familyFeed = query({
       (f) => !f.hidden && (f.familyIds.length === 0 || f.familyIds.includes(player.familyId)),
     );
 
-    const actors = new Map<Id<"players">, { name: string; colorKey: string; photoUrl: string | null } | null>();
+    const actors = new Map<Id<"players">, { name: string; colorKey: string; photoUrl: string | null; ageGroup: Doc<"players">["ageGroup"] } | null>();
     for (const id of new Set(events.flatMap((f) => (f.actorId ? [f.actorId] : [])))) {
       const actor = await ctx.db.get("players", id);
       const actorFamily = actor ? await ctx.db.get("families", actor.familyId) : null;
       actors.set(
         id,
         actor && actor.status !== "deleted"
-          ? { name: actor.name, colorKey: actorFamily?.colorKey ?? "blau", photoUrl: await photoUrlOf(ctx, actor) }
+          ? {
+              name: actor.name,
+              colorKey: actorFamily?.colorKey ?? "blau",
+              photoUrl: await photoUrlOf(ctx, actor),
+              ageGroup: actor.ageGroup,
+            }
           : null,
       );
     }

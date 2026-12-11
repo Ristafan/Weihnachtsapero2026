@@ -5,7 +5,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { familyColor, familyLabel } from "../lib/format";
 import { useRun } from "../lib/useRun";
-import { Animal } from "../ui/Animal";
+import { Animal, type AgeGroup } from "../ui/Animal";
 import { Button } from "../ui/Button";
 import { ChevronIcon } from "../ui/Icons";
 import { Overlay } from "../ui/Overlay";
@@ -15,7 +15,7 @@ import type { Me } from "./PlayerApp";
 
 export type ChallengeList = NonNullable<FunctionReturnType<typeof api.challenge.list>>;
 type Offer = Extract<FunctionReturnType<typeof api.challenge.createOffer>, { ok: true }>;
-type Target = { playerId: Id<"players">; name: string; familyName: string; colorKey: string; photoUrl: string | null };
+type Target = { playerId: Id<"players">; name: string; familyName: string; colorKey: string; photoUrl: string | null; ageGroup?: AgeGroup };
 
 const PHASE_HINT: Record<string, string> = {
   LOBBY: "Das Spiel startet bald. Dann kannst du hier herausfordern.",
@@ -111,7 +111,7 @@ export function ChallengeView(props: {
                       <button
                         disabled={!tappable}
                         onClick={() =>
-                          props.onChallenge({ playerId: m.playerId, name: m.name, familyName: family.name, colorKey: family.colorKey, photoUrl: m.photoUrl })
+                          props.onChallenge({ playerId: m.playerId, name: m.name, familyName: family.name, colorKey: family.colorKey, photoUrl: m.photoUrl, ageGroup: m.ageGroup })
                         }
                         className={`flex w-full flex-col items-center rounded-xl px-1 pb-2 pt-1 transition ${
                           m.state === "available"
@@ -120,7 +120,7 @@ export function ChallengeView(props: {
                         }`}
                       >
                         <div className={m.state === "available" ? "" : "opacity-40 grayscale-[60%]"}>
-                          <Animal seed={m.playerId} sweater={color.hex} size={54} bust photoUrl={m.photoUrl} />
+                          <Animal seed={m.playerId} sweater={color.hex} size={54} bust photoUrl={m.photoUrl} age={m.ageGroup} />
                         </div>
                         <span className="mt-0.5 w-full truncate text-center text-base font-bold leading-tight">{m.name}</span>
                         <span
@@ -162,7 +162,7 @@ function OfferSheet(props: { sessionToken: string; offer: Offer; target: Target;
     <Overlay label={`Päckli für ${props.target.name}`}>
       <div className="flex items-center gap-3">
         <div className="flex h-16 w-16 shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-pine-light">
-          <Animal seed={props.target.playerId} sweater={color.hex} size={58} bust photoUrl={props.target.photoUrl} />
+          <Animal seed={props.target.playerId} sweater={color.hex} size={58} bust photoUrl={props.target.photoUrl} age={props.target.ageGroup} />
         </div>
         <div className="min-w-0">
           <p className="eyebrow">Herausforderung an</p>
