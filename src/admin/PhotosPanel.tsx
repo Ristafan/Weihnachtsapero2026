@@ -41,14 +41,15 @@ export function PhotosPanel({ adminToken }: { adminToken: string }) {
       <h2 className="text-xl font-bold">Fotos vom Abend</h2>
       <p className="text-base opacity-80">
         Am Ende fragt jedes Handy, ob die Person Fotos hochladen und alle Fotos morgen per E-Mail bekommen möchte. Am besten
-        eignet sich eine Dropbox-Dateianfrage: hochladen geht dort ohne Konto.
+        eignet sich ein Upload-Ordner in deinem kDrive bei Infomaniak (dort heisst er «Dropbox»): hochladen geht ohne Konto, und
+        so stimmt es mit dem Datenschutzhinweis überein.
       </p>
       <label className="flex flex-col gap-2">
         <span className="font-bold">Link zum Hochladen</span>
         <input
           type="url"
           inputMode="url"
-          placeholder="https://www.dropbox.com/request/…"
+          placeholder="https://kdrive.infomaniak.com/…"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           className={inputClass}
@@ -110,7 +111,7 @@ export function PhotosPanel({ adminToken }: { adminToken: string }) {
           </table>
         </div>
       )}
-      <p className="text-sm opacity-70">«Link geöffnet» heisst: die Person hat auf «Fotos hochladen» getippt. Ob sie wirklich hochgeladen hat, siehst du in der Dropbox.</p>
+      <p className="text-sm opacity-70">«Link geöffnet» heisst: die Person hat auf «Fotos hochladen» getippt. Ob sie wirklich hochgeladen hat, siehst du in deinem kDrive.</p>
     </section>
   );
 }

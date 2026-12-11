@@ -162,7 +162,7 @@ export const adminList = query({
   },
 });
 
-/** FR-60 admin: the upload link (e.g. a Dropbox file request); empty removes it. */
+/** FR-60 admin: the upload link (a kDrive upload folder at Infomaniak); empty removes it. */
 export const setShareUrl = mutation({
   args: { adminToken: v.string(), url: v.string() },
   handler: async (ctx, args) => {

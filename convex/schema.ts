@@ -49,7 +49,7 @@ export default defineSchema({
     hatHolderId: v.optional(v.id("players")),
     hatChangedAt: v.optional(v.number()), // TV 5 s highlight
     requestTimeoutMs: v.number(), // 120000
-    // FR-60: where guests upload their photos of the evening (e.g. a Dropbox file request).
+    // FR-60: where guests upload their photos of the evening (a kDrive upload folder at Infomaniak).
     photoShareUrl: v.optional(v.string()),
   }),
 
