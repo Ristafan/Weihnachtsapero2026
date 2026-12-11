@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
+import { FAMILY_COLORS, colorByKey, parseColor } from "../convex/lib/colors";
 import { setup } from "./helpers";
 
 afterEach(() => {
@@ -101,7 +102,7 @@ describe("points correction (FR-49)", () => {
 });
 
 describe("families (FR-50, FR-11)", () => {
-  test("count changes only while no player exists", async () => {
+  test("count changes in the lobby and keeps players, names and colors", async () => {
     const s = await setup(0);
     expect(await s.t.mutation(api.admin.setFamilyCount, { adminToken: s.adminToken, count: 6 })).toEqual({ ok: true });
     expect((await s.families()).map((f) => f.name)).toEqual([
@@ -109,11 +110,85 @@ describe("families (FR-50, FR-11)", () => {
     ]);
     expect((await s.game()).familienrundeTable).toEqual([50, 40, 30, 20, 10, 0]);
     expect(await s.t.mutation(api.admin.setFamilyCount, { adminToken: s.adminToken, count: 7 })).toMatchObject({ ok: false });
-    await s.addTo(0, "Erste");
-    expect(await s.t.mutation(api.admin.setFamilyCount, { adminToken: s.adminToken, count: 3 })).toEqual({
-      ok: false,
-      reason: "players_exist",
-    });
+
+    const setCount = (count: number) => s.t.mutation(api.admin.setFamilyCount, { adminToken: s.adminToken, count });
+    const first = await s.addTo(0, "Erste");
+    const last = await s.addTo(5, "Letzte");
+    expect(await setCount(5)).toEqual({ ok: false, reason: "family_not_empty" });
+    expect(await s.families()).toHaveLength(6);
+
+    await s.t.mutation(api.admin.movePlayer, { adminToken: s.adminToken, playerId: last.id, familyId: first.familyId });
+    await s.t.mutation(api.families.setColor, { adminToken: s.adminToken, familyId: first.familyId, colorKey: "weiss" });
+    expect(await setCount(4)).toEqual({ ok: true });
+    expect(await setCount(5)).toEqual({ ok: true });
+    const families = await s.families();
+    expect(families[0]._id).toBe(first.familyId);
+    // Blau is free again, so the new family gets it.
+    expect(families.map((f) => f.colorKey)).toEqual(["weiss", "gelb", "pink", "orange", "blau"]);
+    expect(families.map((f) => f.slot)).toEqual([0, 1, 2, 3, 4]);
+    expect(await s.game()).toMatchObject({ familyCount: 5, familienrundeTable: [40, 30, 20, 10, 0] });
+
+    await s.setPhase("RUNNING");
+    expect(await setCount(6)).toEqual({ ok: false, reason: "families_fixed" });
+  });
+
+  test("color: free color, swap, default name follows, survives reset", async () => {
+    const s = await setup(0);
+    const [blau, gelb] = await s.families();
+    const setColor = (familyId: typeof blau._id, colorKey: string) =>
+      s.t.mutation(api.families.setColor, { adminToken: s.adminToken, familyId, colorKey });
+    const look = async () => (await s.families()).slice(0, 2).map((f) => [f.name, f.colorKey]);
+
+    expect(await setColor(blau._id, "weiss")).toEqual({ ok: true });
+    expect(await look()).toEqual([["Familie Weiss", "weiss"], ["Familie Gelb", "gelb"]]);
+
+    await s.t.mutation(api.families.renameByAdmin, { adminToken: s.adminToken, familyId: gelb._id, name: "Die Elche" });
+    expect(await setColor(gelb._id, "weiss")).toEqual({ ok: true });
+    expect(await look()).toEqual([["Familie Gelb", "gelb"], ["Die Elche", "weiss"]]);
+
+    expect(await setColor(blau._id, "rot")).toEqual({ ok: false, reason: "invalid_color" });
+    expect(await setColor(blau._id, "#c8102e")).toEqual({ ok: false, reason: "reserved_color" });
+    await expect(
+      s.t.mutation(api.families.setColor, { adminToken: "wrong", familyId: blau._id, colorKey: "pink" }),
+    ).rejects.toThrow();
+
+    await s.t.mutation(api.game.reset, { adminToken: s.adminToken, confirm: "RESET" });
+    expect(await look()).toEqual([["Familie Gelb", "gelb"], ["Familie Weiss", "weiss"]]);
+  });
+
+  test("custom hex color: normalized, named, swapped, unique default names", async () => {
+    const s = await setup(0);
+    const [blau, gelb] = await s.families();
+    const setColor = (familyId: typeof blau._id, colorKey: string) =>
+      s.t.mutation(api.families.setColor, { adminToken: s.adminToken, familyId, colorKey });
+    const look = async () => (await s.families()).slice(0, 2).map((f) => [f.name, f.colorKey]);
+
+    expect(await setColor(gelb._id, " 3a5fe0 ")).toEqual({ ok: true });
+    expect(await look()).toEqual([["Familie Blau", "blau"], ["Familie Blau 2", "#3A5FE0"]]);
+    expect(await setColor(blau._id, "#3A5FE0")).toEqual({ ok: true });
+    expect((await look()).map(([, color]) => color)).toEqual(["#3A5FE0", "blau"]);
+    // A palette value typed as hex is stored as the palette color.
+    expect(await setColor(gelb._id, "#f2c230")).toEqual({ ok: true });
+    expect(await look()).toEqual([["Familie Blau", "#3A5FE0"], ["Familie Gelb", "gelb"]]);
+    // Growing doesn't hand out a second blue.
+    await s.t.mutation(api.admin.setFamilyCount, { adminToken: s.adminToken, count: 5 });
+    expect((await s.families())[4].colorKey).toBe("violett");
+  });
+
+  test("color rules: red and green are reserved, every palette color is valid", () => {
+    for (const hex of ["#C8102E", "#FF0000", "#1F8A4C", "#00FF00", "#12372A"]) {
+      expect(parseColor(hex)).toEqual({ ok: false, reason: "reserved_color" });
+    }
+    for (const bad of ["", "#FFF", "#12345G", "1234567"]) expect(parseColor(bad)).toEqual({ ok: false, reason: "invalid_color" });
+    for (const c of FAMILY_COLORS) {
+      expect(parseColor(c.hex)).toEqual({ ok: true, key: c.key });
+      // One step off the palette value: still allowed and named the same.
+      const near = `#${(parseInt(c.hex.slice(1), 16) + 1).toString(16).toUpperCase().padStart(6, "0")}`;
+      expect(parseColor(near)).toEqual({ ok: true, key: near });
+      expect(colorByKey(near).name).toBe(c.name);
+    }
+    expect(colorByKey("#FFEE88").fg).toBe("#12372A");
+    expect(colorByKey("#102060").fg).toBe("#FFFFFF");
   });
 
   test("admin rename creates a feed event", async () => {

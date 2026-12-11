@@ -71,7 +71,7 @@ export default defineSchema({
 
   families: defineTable({
     slot: v.number(), // 0..5, display order
-    colorKey: v.string(), // "blau", "gelb", …
+    colorKey: v.string(), // palette key ("blau", "gelb", …) or custom "#RRGGBB"
     name: v.string(),
     points: v.number(),
     duelUnlocked: v.boolean(),

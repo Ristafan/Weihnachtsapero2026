@@ -74,8 +74,8 @@ LOBBY → RUNNING → COUNTDOWN → FAMILIENRUNDE → FINISHED
 - **FR-10** Registration is possible in all phases except FINISHED.
 ### 5.3 Families
  
-- **FR-11 Count:** 2–6, default 4. It can only be changed while no player is registered.
-- **FR-12 Colors:** fixed palette, **no red and no green** (those mean Päckli types). Default order: Blau, Gelb, Pink, Orange, Violett, Türkis. Each color has a display name (German) and a hex value; the colors should roughly match the glow bracelets.
+- **FR-11 Count (updated 11 Dec 2026):** 2–6, default 4. The admin can change it in phase LOBBY, also with registered players. Existing families keep their players, name and color. Shrinking removes the last families and is refused while they still have players (the admin moves them first). A change resets the Familienrunde table to the default for the new count.
+- **FR-12 Colors (updated 11 Dec 2026):** the admin picks each family's color from a palette or as a custom color (color picker or hex value), in any phase. The server refuses red and green tones; a custom color gets the closest German color name (for "Leuchtband in …"). Picking another family's color swaps the two; a default name follows the color, a chosen name stays; a game reset keeps the colors. The palette has **no red and no green** (those mean Päckli types). Default order: Blau, Gelb, Pink, Orange, Violett, Türkis; also available: Weiss, Hellblau, Flieder, Silber, Braun. Each color has a display name (German) and a hex value; the colors should roughly match the glow bracelets.
 - **FR-13 Name:** default "Familie {Farbe}". Any member can rename it (1–24 characters) from the family tab; the admin can rename it too. Every rename creates a feed event.
 - **FR-14 Points:** integer, may be negative. Starts at 0.
 - **FR-15 Duel unlock flag:** false at start. It becomes true permanently the first time the family's points change for any reason (encounter, admin correction, Familienrunde). It never resets.

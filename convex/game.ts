@@ -4,7 +4,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import { abortAllOpen } from "./encounters";
 import { requireAdmin } from "./lib/auth";
 import { ADMIN_CARD_BATCH } from "./lib/cards";
-import { FAMILY_COLORS, defaultFamilyName } from "./lib/colors";
+import { colorByKey, defaultFamilyName } from "./lib/colors";
 import { addFeed } from "./lib/feed";
 import { finaleStages, podium } from "./lib/finale";
 import { quizOpen } from "./lib/quiz";
@@ -204,9 +204,12 @@ export const reset = mutation({
       if (card.printBatch === ADMIN_CARD_BATCH) await ctx.db.delete("cards", card._id);
       else if (card.playerId) await ctx.db.patch("cards", card._id, { playerId: undefined });
     }
+    const names: string[] = [];
     for (const family of await listFamilies(ctx)) {
+      const name = defaultFamilyName(colorByKey(family.colorKey), names);
+      names.push(name);
       await ctx.db.patch("families", family._id, {
-        name: defaultFamilyName(FAMILY_COLORS[family.slot]),
+        name,
         points: 0,
         duelUnlocked: false,
       });
