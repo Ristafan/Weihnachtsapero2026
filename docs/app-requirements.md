@@ -227,13 +227,13 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
   - mark as gone / reactivate;
   - delete (soft: hidden everywhere; their ledger entries remain unless corrected).
 - **FR-49 Points:** correct personal and/or family points (± with a reason). Logged in the ledger; no feed event.
-- **FR-50 Families:** rename; set the count (before registrations only).
+- **FR-50 Families:** rename; set the count (in the LOBBY, FR-11) and the colors (FR-12).
 - **FR-51 Encounters:** list of all encounters (time, players, Päckli, state, result). Actions:
   - void a COMPLETED encounter (reverses its points);
   - resolve an ACTIVE one (set the result or abort);
   - flag ACTIVE encounters older than 30 min.
 - **FR-52 Feed:** list with a hide/unhide toggle.
-- **FR-53 Päckli pool:** import from a JSON file, list, enable/disable single Päckli, see usage counts.
+- **FR-53 Päckli pool:** import from a JSON file, list, enable/disable single Päckli, see usage counts. **Added 11 Dec 2026:** edit all fields of a Päckli (same checks as the import; id, photo, usage count and enabled stay; green/red cannot change while it is being played) and delete it with its photo (confirmation; refused while it is being played; points already won stay). A later import with the same id overwrites edits and brings deleted Päckli back.
 - **FR-54 Cards:** generate tokens and open the print page.
 - **FR-55 Export:** download the full game state as JSON (backup).
 - **FR-56 Test tools:** reset the game; seed N fake players (for the test run).

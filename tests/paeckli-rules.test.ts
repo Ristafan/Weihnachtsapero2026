@@ -204,3 +204,62 @@ describe("goal, material, solution, answers for red", () => {
     expect((await s.t.query(api.encounters.mine, { sessionToken: s.a1.token }))!.lastEnded?.solution).toBeNull();
   });
 });
+
+describe("admin edits and deletes Päckli (FR-53)", () => {
+  const fieldsOf = async (s: Awaited<ReturnType<typeof running>>, id: Id<"paeckli">) =>
+    (await s.t.query(api.paeckli.list, { adminToken: s.adminToken })).find((p) => p.paeckliId === id)!.fields;
+
+  test("edit: same checks as the import; key, usage, photo and enabled stay", async () => {
+    const s = await running();
+    const photoId = await s.t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
+    const id = await s.add("quiz", { useCount: 3, enabled: false, photoId, pinned: true, material: "Stift" });
+    const fields = await fieldsOf(s, id);
+    const update = (changes: Partial<typeof fields>) =>
+      s.t.mutation(api.paeckli.update, { adminToken: s.adminToken, paeckliId: id, fields: { ...fields, ...changes } });
+
+    expect(await update({ title: " Neu ", value: 3, material: "", pinned: false, color: "red", feedWin: "{winner}!" })).toEqual({ ok: true });
+    const p = (await s.t.run((ctx) => ctx.db.get("paeckli", id)))!;
+    expect(p).toMatchObject({ key: "quiz", title: "Neu", value: 3, color: "red", feedWin: "{winner}!", useCount: 3, enabled: false, photoId });
+    expect(p.material).toBeUndefined();
+    expect(p.pinned).toBeUndefined();
+
+    for (const bad of [{ value: 0 }, { title: " " }, { requiresAnswer: true }, { feedWin: "x" }, { maxUses: 0 }]) {
+      expect(await update(bad)).toMatchObject({ ok: false, reason: "invalid_paeckli" });
+    }
+    await expect(s.t.mutation(api.paeckli.update, { adminToken: "wrong", paeckliId: id, fields })).rejects.toThrow();
+  });
+
+  test("while played: text can change, color and delete are refused; afterwards delete works", async () => {
+    const s = await running();
+    const id = await s.add("solo");
+    const photoId = await s.t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
+    await s.t.run((ctx) => ctx.db.patch("paeckli", id, { photoId }));
+    const o = await s.offer(s.a1, s.b1);
+    const stale = await s.offer(s.c1, s.b2);
+    const r = await s.request(s.a1, o.offerId, id);
+    if (!r.ok) throw new Error(r.reason);
+    const remove = () => s.t.mutation(api.paeckli.remove, { adminToken: s.adminToken, paeckliId: id });
+
+    expect(await remove()).toEqual({ ok: false, reason: "paeckli_in_play" }); // PENDING
+    await s.t.mutation(api.encounters.accept, { sessionToken: s.b1.token, encounterId: r.encounterId });
+    expect(await remove()).toEqual({ ok: false, reason: "paeckli_in_play" }); // ACTIVE
+    const fields = await fieldsOf(s, id);
+    const update = (changes: Partial<typeof fields>) =>
+      s.t.mutation(api.paeckli.update, { adminToken: s.adminToken, paeckliId: id, fields: { ...fields, ...changes } });
+    expect(await update({ color: "red" })).toEqual({ ok: false, reason: "paeckli_in_play" });
+    expect(await update({ instructions: "Klarer.", value: 5 })).toEqual({ ok: true });
+
+    await s.t.mutation(api.encounters.greenResult, { sessionToken: s.a1.token, encounterId: r.encounterId, success: true });
+    // The running encounter kept the value it was requested with.
+    expect((await s.t.run((ctx) => ctx.db.get("players", s.a1.id)))!.points).toBe(1);
+
+    await expect(s.t.mutation(api.paeckli.remove, { adminToken: "wrong", paeckliId: id })).rejects.toThrow();
+    expect(await remove()).toEqual({ ok: true });
+    expect(await remove()).toEqual({ ok: false, reason: "already_done" });
+    expect(await s.t.run((ctx) => ctx.db.system.get("_storage", photoId))).toBeNull();
+    // An offer drawn before the delete, and the history, still work.
+    expect(await s.request(s.c1, stale.offerId, id)).toEqual({ ok: false, reason: "paeckli_unavailable" });
+    expect((await s.t.query(api.encounters.adminList, { adminToken: s.adminToken }))[0].title).toBe("?");
+    expect((await s.t.query(api.encounters.mine, { sessionToken: s.a1.token }))!.lastEnded?.state).toBe("COMPLETED");
+  });
+});

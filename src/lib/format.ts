@@ -56,6 +56,8 @@ const REASONS: Record<string, string> = {
   no_paeckli: "Es gibt gerade keine Päckli.",
   duel_not_allowed: "Duell nicht mehr möglich – wähle ein anderes Päckli.",
   paeckli_unavailable: "Dieses Päckli ist nicht mehr verfügbar.",
+  paeckli_gone: "Dieses Päckli gibt es nicht mehr.",
+  paeckli_in_play: "Dieses Päckli wird gerade gespielt. Versuche es nachher nochmals.",
   paeckli_busy: "Dieses Päckli ist gerade besetzt – wähle ein anderes.",
   offer_unknown: "Diese Auswahl ist nicht mehr gültig.",
   already_done: "Das ist schon erledigt.",
