@@ -49,7 +49,17 @@ export default defineSchema({
     hatHolderId: v.optional(v.id("players")),
     hatChangedAt: v.optional(v.number()), // TV 5 s highlight
     requestTimeoutMs: v.number(), // 120000
+    // FR-60: where guests upload their photos of the evening (e.g. a Dropbox file request).
+    photoShareUrl: v.optional(v.string()),
   }),
+
+  // FR-60: a player's answer to "Fotos vom Abend" on the final screen (one row per player).
+  photoSignups: defineTable({
+    playerId: v.id("players"),
+    email: v.optional(v.string()), // set = wants all photos by email the next day
+    uploadOpened: v.boolean(), // tapped "Fotos hochladen" (we can't see the upload itself)
+    declined: v.boolean(), // "Nein, danke" without an email
+  }).index("by_player", ["playerId"]),
 
   families: defineTable({
     slot: v.number(), // 0..5, display order

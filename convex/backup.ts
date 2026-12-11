@@ -23,6 +23,7 @@ export const exportAll = query({
       encounters: await ctx.db.query("encounters").take(MAX_ROWS),
       ledger: await ctx.db.query("ledger").take(MAX_ROWS),
       feed: await ctx.db.query("feed").take(MAX_ROWS),
+      photoSignups: await ctx.db.query("photoSignups").take(MAX_ROWS),
     };
   },
 });

@@ -247,6 +247,12 @@ PENDING ──accept──▶ ACTIVE ──result──▶ COMPLETED
   - Runs on the phone with two small MediaPipe models (face detector + selfie segmenter), self-hosted under `/mediapipe` and loaded only when a photo is picked. No photo leaves the phone before the upload.
   - The result is a 320×320 PNG; the player record notes that it is a cutout.
   - Replacing or removing a photo, deleting a player and resetting the game delete the stored files. The JSON export contains only file references, not the images.
+- **FR-59 Personal final screen "Rückblick" (added 11 Dec 2026).** As soon as the TV shows the last finale screen (analytics), every phone switches to the player's own review: avatar, family, a playful title from the stats (e.g. "Duell-Ass", "Teamgeist", "Kontaktwunder"), points, place, encounters, challenges done, duels won : lost, families met, favourite opponent, favourite topic, own answers. A phone only receives its own stats. "Zum Familien-Chat" goes back to the game; a button there returns to the review.
+  - **Share image:** the phone draws a 1080×1920 PNG (story format) with these stats and the avatar (photo included if it can be loaded, else the animal). "Rückblick teilen" opens the system share sheet (WhatsApp, email, Instagram …) where the browser supports sharing files; "Bild speichern" always works.
+- **FR-60 Photos of the evening (added 11 Dec 2026).** Before the review, the phone asks once: "Fotos hochladen" (opens the upload link and signs up for all photos by email the next day), "Nur Fotos erhalten" (email only) or "Nein, danke". Both sign-up options need an email address. The review keeps buttons to upload or sign up later, or to change the email.
+  - The admin sets the upload link in the tab "Fotos" (e.g. a Dropbox file request, https only). Without a link only "Fotos erhalten" is offered.
+  - The admin sees name, family, email, whether the person tapped "Fotos hochladen" (the upload itself happens at the file service) and who declined, and can copy all emails at once.
+  - Emails are only visible to the admin, are part of the JSON export and are deleted with the players on reset.
 ## 6. Päckli pool (data format)
  
 The content is written in a separate step. The app must work with ~40–80 Päckli.

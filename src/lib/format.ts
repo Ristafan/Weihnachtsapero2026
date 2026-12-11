@@ -67,6 +67,8 @@ const REASONS: Record<string, string> = {
   answer_required: "Tragt zuerst eure Antwort ein.",
   wrong_color: "Das passt nicht zu diesem Päckli.",
   wrong_phase: "Das geht in dieser Phase nicht.",
+  invalid_email: "Diese E-Mail-Adresse stimmt nicht. Bitte prüfe sie.",
+  invalid_url: "Bitte einen Link eingeben, der mit https:// beginnt.",
   invalid_batch: "Diesen Stapel kann man nicht löschen.",
   invalid_family_name: "Der Name braucht 1 bis 24 Zeichen.",
   invalid_minutes: "Bitte 1 bis 120 Minuten eingeben.",

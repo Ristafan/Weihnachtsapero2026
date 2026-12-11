@@ -192,7 +192,8 @@ export const reset = mutation({
     for (const p of await ctx.db.query("players").take(MAX_ROWS)) {
       if (p.photoId && (await ctx.db.system.get("_storage", p.photoId))) await ctx.storage.delete(p.photoId);
     }
-    for (const table of ["sessions", "offers", "ledger", "feed", "players"] as const) {
+    // FR-60: emails belong to the players and go with them.
+    for (const table of ["sessions", "offers", "ledger", "feed", "photoSignups", "players"] as const) {
       for (const row of await ctx.db.query(table).take(MAX_ROWS)) await ctx.db.delete(table, row._id);
     }
     for (const e of await ctx.db.query("encounters").take(MAX_ROWS)) {
