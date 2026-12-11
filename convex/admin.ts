@@ -8,7 +8,7 @@ import { createAdminSession, requireAdmin } from "./lib/auth";
 import { ADMIN_CARD_BATCH, insertCard } from "./lib/cards";
 import { MAX_FAMILIES, MIN_FAMILIES } from "./lib/colors";
 import { addFeed } from "./lib/feed";
-import { createFamilies, defaultFamilienrundeTable, ensureGame, listFamilies } from "./lib/game";
+import { addFamilies, defaultFamilienrundeTable, ensureGame, listFamilies } from "./lib/game";
 import { updateHat } from "./lib/hat";
 import { familySummary, insertPlayer, isNameTaken, normalizeName } from "./lib/players";
 import { photoUrlOf, replacePhoto } from "./lib/photos";
@@ -275,7 +275,8 @@ export const correctPoints = mutation({
 });
 
 // ---------------------------------------------------------------------------
-// FR-50 / FR-11 Families: the count can change only while no player exists
+// FR-50 / FR-11 Families: the count can change only in the LOBBY. Existing
+// families keep name and color; shrinking removes the last ones, if empty.
 
 export const setFamilyCount = mutation({
   args: { adminToken: v.string(), count: v.number() },
@@ -284,10 +285,20 @@ export const setFamilyCount = mutation({
     if (!Number.isInteger(args.count) || args.count < MIN_FAMILIES || args.count > MAX_FAMILIES) {
       return { ok: false as const, reason: "invalid_family_count" as const };
     }
-    if (await ctx.db.query("players").first()) return { ok: false as const, reason: "players_exist" as const };
     const game = await ensureGame(ctx);
-    for (const family of await listFamilies(ctx)) await ctx.db.delete("families", family._id);
-    await createFamilies(ctx, args.count);
+    if (game.phase !== "LOBBY") return { ok: false as const, reason: "families_fixed" as const };
+    const removed = (await listFamilies(ctx)).slice(args.count);
+    for (const family of removed) {
+      for (const status of ["active", "gone"] as const) {
+        const member = await ctx.db
+          .query("players")
+          .withIndex("by_family_status", (q) => q.eq("familyId", family._id).eq("status", status))
+          .first();
+        if (member) return { ok: false as const, reason: "family_not_empty" as const };
+      }
+    }
+    for (const family of removed) await ctx.db.delete("families", family._id);
+    await addFamilies(ctx, args.count);
     await ctx.db.patch("game", game._id, {
       familyCount: args.count,
       familienrundeTable: defaultFamilienrundeTable(args.count),

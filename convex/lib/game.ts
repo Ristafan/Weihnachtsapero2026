@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { DEFAULT_FAMILY_COUNT, FAMILY_COLORS, defaultFamilyName } from "./colors";
+import { DEFAULT_FAMILY_COUNT, FAMILY_COLORS, MAX_FAMILIES, colorByKey, defaultFamilyName } from "./colors";
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
 
@@ -36,18 +36,25 @@ export async function ensureGame(ctx: MutationCtx): Promise<Doc<"game">> {
     finaleStep: 0,
     requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
   });
-  await createFamilies(ctx, familyCount);
+  await addFamilies(ctx, familyCount);
   return (await ctx.db.get("game", id))!;
 }
 
-/** Inserts family rows for slots 0..count-1 from the palette. */
-export async function createFamilies(ctx: MutationCtx, count: number): Promise<void> {
-  for (let slot = 0; slot < count; slot++) {
-    const color = FAMILY_COLORS[slot];
+/** Appends families up to `count`, each with the first palette color still free. */
+export async function addFamilies(ctx: MutationCtx, count: number): Promise<void> {
+  const existing = await listFamilies(ctx);
+  // By name, so a custom blue also counts as "Blau".
+  const used = new Set(existing.map((f) => colorByKey(f.colorKey).name));
+  const names = existing.map((f) => f.name);
+  for (let slot = existing.length; slot < count; slot++) {
+    const color = FAMILY_COLORS.find((c) => !used.has(c.name))!;
+    used.add(color.name);
+    const name = defaultFamilyName(color, names);
+    names.push(name);
     await ctx.db.insert("families", {
       slot,
       colorKey: color.key,
-      name: defaultFamilyName(color),
+      name,
       points: 0,
       duelUnlocked: false,
     });
@@ -56,5 +63,5 @@ export async function createFamilies(ctx: MutationCtx, count: number): Promise<v
 
 /** All families in display order (at most 6). */
 export async function listFamilies(ctx: QueryCtx): Promise<Doc<"families">[]> {
-  return await ctx.db.query("families").withIndex("by_slot").take(FAMILY_COLORS.length);
+  return await ctx.db.query("families").withIndex("by_slot").take(MAX_FAMILIES);
 }

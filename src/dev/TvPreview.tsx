@@ -1,4 +1,4 @@
-// DEV ONLY: the TV with sample data. /__preview/tv?s=board|lobby|countdown|finale&step=n
+// DEV ONLY: the TV with sample data. /__preview/tv?s=board|lobby|countdown|finale&step=n&families=4..6
 // (finale steps with 4 families: 0 intro, 1–3 families, 4–6 podium, 7 Danke, 8 analytics)
 // On the board, the ranking reshuffles every few seconds to show the FLIP animation.
 
@@ -15,12 +15,15 @@ const ageOf = (i: number) => AGES[i % AGES.length];
 const now = Date.now();
 const min = 60_000;
 
-const families = [
+const allFamilies = [
   { familyId: id("f-blau"), name: "Die Elche", colorKey: "blau", members: ["a", "b", "c", "d", "e", "f"].map((x, i) => ({ playerId: id(`blau-${x}`), photoUrl: i === 1 ? SAMPLE_PHOTO : null, ageGroup: ageOf(i) })) },
   { familyId: id("f-gelb"), name: "Familie Gelb", colorKey: "gelb", members: ["a", "b", "c", "d", "e"].map((x, i) => ({ playerId: id(`gelb-${x}`), photoUrl: null, ageGroup: ageOf(i) })) },
   { familyId: id("f-pink"), name: "Die Rentiere", colorKey: "pink", members: ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((x, i) => ({ playerId: id(`pink-${x}`), photoUrl: i === 0 ? SAMPLE_PHOTO : null, ageGroup: ageOf(i) })) },
   { familyId: id("f-orange"), name: "Familie Orange", colorKey: "orange", members: ["a", "b", "c", "d"].map((x, i) => ({ playerId: id(`orange-${x}`), photoUrl: null, ageGroup: ageOf(i) })) },
+  { familyId: id("f-weiss"), name: "Familie Weiss", colorKey: "weiss", members: ["a", "b", "c", "d", "e"].map((x, i) => ({ playerId: id(`weiss-${x}`), photoUrl: null, ageGroup: ageOf(i) })) },
+  { familyId: id("f-violett"), name: "Familie Violett", colorKey: "violett", members: ["a", "b", "c", "d", "e"].map((x, i) => ({ playerId: id(`violett-${x}`), photoUrl: null, ageGroup: ageOf(i) })) },
 ];
+const families = allFamilies.slice(0, Number(new URLSearchParams(window.location.search).get("families") ?? 4));
 
 const players = [
   { playerId: id("pink-a"), name: "Corinne", colorKey: "pink", photoUrl: SAMPLE_PHOTO, ageGroup: ageOf(0) },
@@ -62,7 +65,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
         familyId: f.familyId,
         name: f.name,
         colorKey: f.colorKey,
-        members: f.members.slice(0, 2 + fi).map((m, i) => ({ ...m, name: ["Anna", "Beat", "Ruth", "Ueli", "Vreni", "Gabi"][i] })),
+        members: f.members.slice(0, families.length > 4 ? 6 : 2 + fi).map((m, i) => ({ ...m, name: ["Anna", "Beat", "Ruth", "Ueli", "Vreni", "Gabi"][i] })),
       })),
     } as TvState;
   }
@@ -77,7 +80,7 @@ function makeState(screen: string, shift: number, step: number): TvState {
         step: at,
         lastStep: stages.length - 1,
         stage: stages[at],
-        familiesLastToFirst: [...families].reverse().map((f, i) => ({ ...f, place: 4 - i, points: [4, 19, 31, 46][i] })),
+        familiesLastToFirst: [...families].reverse().map((f, i) => ({ ...f, place: families.length - i, points: [4, 19, 31, 46, 52, 60][i] })),
         podium,
       },
     } as TvState;

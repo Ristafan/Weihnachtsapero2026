@@ -173,6 +173,7 @@ function Board({ state }: { state: TvState }) {
 function Lobby({ state }: { state: TvState }) {
   const families = state.lobbyFamilies ?? [];
   const total = families.reduce((n, f) => n + f.members.length, 0);
+  const many = families.length > 4; // 5–6 families: three narrower columns
   return (
     <main className="grid min-h-0 flex-1 grid-cols-[4fr_7fr] gap-[0.7em] px-[1.1em] pb-[0.8em]">
       <section className="flex flex-col justify-center gap-[0.5em]">
@@ -183,7 +184,7 @@ function Lobby({ state }: { state: TvState }) {
           <span className="tabular text-gold">{total}</span> {total === 1 ? "Person ist" : "Personen sind"} schon da.
         </p>
       </section>
-      <section className="grid min-h-0 grid-cols-2 gap-[0.5em]">
+      <section className={`grid min-h-0 gap-[0.5em] ${many ? "grid-cols-3" : "grid-cols-2"}`}>
         {families.map((f) => {
           const color = familyColor(f.colorKey);
           return (
@@ -193,7 +194,7 @@ function Lobby({ state }: { state: TvState }) {
                 {familyLabel(f.name)}
               </p>
               <div className="mt-auto px-[0.3em]">
-                <FamilyPhoto members={f.members} color={color.hex} size={92} perRow={4} large />
+                <FamilyPhoto members={f.members} color={color.hex} size={many ? 78 : 92} perRow={4} large />
               </div>
             </div>
           );
